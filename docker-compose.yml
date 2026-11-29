@@ -1,7 +1,9 @@
 # RelayGuard local platform (Milestone 1)
 #
 #   docker compose up -d                  # core platform
-#   docker compose --profile obs up -d    # + tracing (Jaeger)
+#   docker compose --profile obs up -d    # + Jaeger UI (tracing still off)
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 docker compose --profile obs up -d --build
+#                                         # + tracing in every service
 #
 # Services in ./services/* get added here as each team member builds theirs.
 
@@ -204,6 +206,8 @@ services:
       PROVIDER_BASE_URL: ${PUSH_EMAIL_PROVIDER_BASE_URL-http://oracle:8080}
       FAULT_MODE: ${PUSH_EMAIL_FAULT_MODE:-ok}
       ADMIN_TOKEN: ${ADAPTER_ADMIN_TOKEN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: push-email-adapter
     ports:
       - "18083:8080"
     read_only: true
@@ -232,6 +236,8 @@ services:
       PROVIDER_URL: ${SMS_PROVIDER_URL-http://oracle:8080/sms}
       FAULT_MODE: ${SMS_PRIMARY_FAULT_MODE:-ok}
       ADMIN_TOKEN: ${ADAPTER_ADMIN_TOKEN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: sms-adapter-primary
     ports:
       - "18081:8080"
     read_only: true          # stateless: nothing is written to disk
@@ -244,6 +250,8 @@ services:
       PROVIDER_URL: ${SMS_PROVIDER_URL-http://oracle:8080/sms}
       FAULT_MODE: ${SMS_SECONDARY_FAULT_MODE:-ok}
       ADMIN_TOKEN: ${ADAPTER_ADMIN_TOKEN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: sms-adapter-secondary
     ports:
       - "18082:8080"
 
@@ -256,6 +264,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-relayguard}:${POSTGRES_PASSWORD:-relayguard}@postgres:5432/${POSTGRES_DB:-relayguard}
       P99_TARGET_MS: ${ORACLE_P99_TARGET_MS:-2000}
       ADMIN_TOKEN: ${ORACLE_ADMIN_TOKEN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: oracle
     ports:
       - "18080:8080"
     read_only: true
