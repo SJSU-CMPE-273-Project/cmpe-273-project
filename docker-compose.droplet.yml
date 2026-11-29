@@ -1,0 +1,53 @@
+services:
+  postgres:
+    restart: unless-stopped
+  iggy:
+    restart: unless-stopped
+  kafka:
+    restart: unless-stopped
+  ingest-bridge:
+    restart: unless-stopped
+  temporal:
+    restart: unless-stopped
+  toxiproxy:
+    restart: unless-stopped
+  sms-adapter-primary:
+    restart: unless-stopped
+  sms-adapter-secondary:
+    restart: unless-stopped
+  oracle:
+    restart: unless-stopped
+  demo-trigger:
+    restart: unless-stopped
+    environment:
+      DEMO_TARGET: ${DEMO_TARGET:-adapter}
+
+  ops-console:
+    restart: unless-stopped
+    environment:
+      PUBLIC_DEMO: "true"
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN:?Set OPERATOR_TOKEN to a long random secret before public deployment}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      ops-console:
+        condition: service_started
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN to a DNS name resolving to this droplet}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+
+volumes:
+  caddy-data:
+  caddy-config:

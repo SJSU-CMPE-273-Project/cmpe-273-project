@@ -259,7 +259,7 @@ services:
       ORACLE_URL: http://oracle:8080
       DEMO_TRIGGER_URL: http://demo-trigger:8099
     ports:
-      - "${OPS_CONSOLE_BIND:-127.0.0.1}:${OPS_CONSOLE_HOST_PORT:-18083}:3000"
+      - "${OPS_CONSOLE_BIND:-127.0.0.1}:${OPS_CONSOLE_HOST_PORT:-18090}:3000"
     read_only: true
     tmpfs: [/tmp]
 

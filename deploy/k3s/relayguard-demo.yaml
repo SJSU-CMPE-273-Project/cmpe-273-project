@@ -1,0 +1,295 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: relayguard
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: relayguard-demo
+  namespace: relayguard
+data:
+  PUBLIC_DEMO: "true"
+  REPLAY_DAILY_CAP: "0"
+  AGENT_PROMPT_VERSION: "dlq-v1"
+  ORACLE_URL: "http://oracle:8080"
+  DEMO_TRIGGER_URL: "http://demo-trigger:8099"
+  TEMPORAL_ADDRESS: "temporal:7233"
+  TEMPORAL_NAMESPACE: "relayguard"
+  KAFKA_BOOTSTRAP: "kafka:9092"
+  KAFKA_GROUP_ID: "delivery-worker"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-console
+  namespace: relayguard
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ops-console
+  template:
+    metadata:
+      labels:
+        app: ops-console
+    spec:
+      containers:
+        - name: ops-console
+          image: ghcr.io/sjsu-cmpe-273-project/ops-console:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: PUBLIC_DEMO
+              valueFrom:
+                configMapKeyRef:
+                  name: relayguard-demo
+                  key: PUBLIC_DEMO
+            - name: ORACLE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: relayguard-demo
+                  key: ORACLE_URL
+            - name: DEMO_TRIGGER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: relayguard-demo
+                  key: DEMO_TRIGGER_URL
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: relayguard-runtime
+                  key: database-url
+            - name: OPERATOR_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: relayguard-runtime
+                  key: operator-token
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-console
+  namespace: relayguard
+spec:
+  type: ClusterIP
+  selector:
+    app: ops-console
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-trigger
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo-trigger
+  template:
+    metadata:
+      labels:
+        app: demo-trigger
+    spec:
+      containers:
+        - name: demo-trigger
+          image: ghcr.io/sjsu-cmpe-273-project/load-generator:latest
+          imagePullPolicy: Always
+          command: ["python", "/app/demo_trigger.py"]
+          ports:
+            - name: http
+              containerPort: 8099
+          env:
+            - name: DEMO_TRIGGER_PORT
+              value: "8099"
+            - name: DEMO_TARGET
+              value: "iggy"
+            - name: ORACLE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: relayguard-demo
+                  key: ORACLE_URL
+            - name: ORACLE_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: relayguard-runtime
+                  key: oracle-admin-token
+            - name: ADAPTER_URL
+              value: "http://toxiproxy:21001"
+            - name: IGGY_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: relayguard-runtime
+                  key: iggy-connection-string
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-trigger
+  namespace: relayguard
+spec:
+  type: ClusterIP
+  selector:
+    app: demo-trigger
+  ports:
+    - name: http
+      port: 8099
+      targetPort: http
+---
+# Kafka consumer-group members share partitions; Kafka performs the actual
+# load distribution across these independent worker pods. Set the image to the
+# image Lane 2 publishes once its worker implementation is available.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: delivery-worker
+  namespace: relayguard
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: delivery-worker
+  template:
+    metadata:
+      labels:
+        app: delivery-worker
+    spec:
+      containers:
+        - name: delivery-worker
+          image: ghcr.io/sjsu-cmpe-273-project/delivery-worker:latest
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: relayguard-demo
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: relayguard-runtime
+                  key: database-url
+            - name: TEMPORAL_ADDRESS
+              value: "temporal:7233"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: delivery-worker
+  namespace: relayguard
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: delivery-worker
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-http01
+spec:
+  acme:
+    # Replace with the operator's contact address before applying.
+    email: replace-me@example.com
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-http01-account
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ops-console
+  namespace: relayguard
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-http01
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - replace-with-droplet-ip.nip.io
+      secretName: ops-console-tls
+  rules:
+    - host: replace-with-droplet-ip.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ops-console
+                port:
+                  number: 3000
