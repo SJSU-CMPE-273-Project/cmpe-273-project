@@ -13,8 +13,9 @@ RUN npm run build
 FROM node:22-alpine AS runtime
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json server.js ./
+COPY package.json server.js agent.js ./
 COPY --from=build /app/dist ./dist
+COPY --from=prompts . /agent/prompts
 USER node
 ENV NODE_ENV=production PORT=3000
 EXPOSE 3000
