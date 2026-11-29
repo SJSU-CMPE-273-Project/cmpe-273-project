@@ -35,6 +35,10 @@ function audit(operator, action, target, result) {
 }
 
 function authorized(req, res, next) {
+  // Public demo mode is intentionally anonymous for read-only pages and its
+  // fixed bounded smoke-test endpoint. Operator mutation routes are blocked
+  // separately by mutationsDisabledInPublicDemo().
+  if (publicDemo && (req.method === 'GET' || req.path === '/api/demo/run')) return next();
   if (!operatorToken) return next();
   const given = String(req.headers.authorization || '').replace(/^Bearer /i, '');
   if (given !== operatorToken) return res.status(401).json({ error: 'unauthorized' });

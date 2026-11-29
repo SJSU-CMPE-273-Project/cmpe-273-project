@@ -39,6 +39,12 @@ per second, 30-second cooldown), and open the Oracle report. The local Compose d
 targets the adapter path; k3s config targets Iggy and therefore requires the Lane 2
 worker. The adapter-only mode does not prove worker delivery or Kafka balancing.
 
+For any public droplet deployment, set a unique random `OPERATOR_TOKEN` in the
+deployment Secret/environment. In public-demo mode the dashboard reads and the
+fixed smoke trigger remain anonymous, while operator mutations return 403. Outside
+public-demo mode, protected API routes require `Authorization: Bearer <token>`.
+Never put the token in the React bundle or commit it to the repository.
+
 On a droplet, use the k3s path in [deploy/k3s/README.md](../../deploy/k3s/README.md)
 or the Caddy fallback by setting `DOMAIN` and running Compose with
 `docker-compose.droplet.yml`. The Caddy config obtains HTTPS certificates
