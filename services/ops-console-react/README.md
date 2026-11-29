@@ -1,6 +1,6 @@
 # RelayGuard Ops Console (Lane 4)
 
-**Owner:** Katherine · **Stack:** React, Express, PostgreSQL · **Local surface:** `localhost:18083`
+**Owner:** Katherine · **Stack:** React, Express, PostgreSQL · **Local surface:** `localhost:18090`
 
 ## What it includes
 
@@ -18,7 +18,7 @@
 POSTGRES_HOST_PORT=5434 docker compose up -d --build postgres ops-console demo-trigger
 ```
 
-Open `http://localhost:18083`.
+Open `http://localhost:18090`.
 Set `OPERATOR_TOKEN` to require Bearer authentication:
 
 ```bash

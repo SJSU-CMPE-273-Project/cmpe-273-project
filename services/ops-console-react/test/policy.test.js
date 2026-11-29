@@ -14,7 +14,7 @@ test('prompt treats DLQ message content as untrusted data', () => {
 });
 
 test('Ops SQL creates replay and audit tables', () => {
-  const sql = fs.readFileSync(path.join(__dirname, '../../../infra/postgres/init/005_ops_console.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(__dirname, '../../../infra/postgres/init/006_ops_console.sql'), 'utf8');
   assert.match(sql, /CREATE TABLE IF NOT EXISTS replay_requests/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS ops_audit/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS agent_proposals/);
