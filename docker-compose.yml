@@ -138,6 +138,7 @@ services:
       KAFKA_BROKERS: kafka:9092
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
       OTEL_SERVICE_NAME: ingest-bridge
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     restart: unless-stopped
 
   # --------------------------------------------------------------- Temporal
@@ -197,6 +198,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-relayguard}:${POSTGRES_PASSWORD:-relayguard}@postgres:5432/${POSTGRES_DB:-relayguard}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
       OTEL_SERVICE_NAME: delivery-worker
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     read_only: true
     restart: unless-stopped
 
@@ -208,6 +210,7 @@ services:
       ADMIN_TOKEN: ${ADAPTER_ADMIN_TOKEN:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
       OTEL_SERVICE_NAME: push-email-adapter
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     ports:
       - "18083:8080"
     read_only: true
@@ -238,6 +241,7 @@ services:
       ADMIN_TOKEN: ${ADAPTER_ADMIN_TOKEN:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
       OTEL_SERVICE_NAME: sms-adapter-primary
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     ports:
       - "18081:8080"
     read_only: true          # stateless: nothing is written to disk
@@ -252,6 +256,7 @@ services:
       ADMIN_TOKEN: ${ADAPTER_ADMIN_TOKEN:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
       OTEL_SERVICE_NAME: sms-adapter-secondary
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     ports:
       - "18082:8080"
 
@@ -266,6 +271,7 @@ services:
       ADMIN_TOKEN: ${ORACLE_ADMIN_TOKEN:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
       OTEL_SERVICE_NAME: oracle
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     ports:
       - "18080:8080"
     read_only: true
