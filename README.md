@@ -373,7 +373,7 @@ flowchart LR
     H -- no --> X["Logged, no action"]
 ```
 
-- **Tools (read-only by default):** read DLQ items, read attempt history, read provider and circuit-breaker status. The only write tool is `propose_action`; it does not replay anything itself.
+- **Read-only context:** the console reads one open DLQ item's metadata and up to 20 recent attempts in a single snapshot. The model receives a masked summary and returns a proposal. The console saves it for review.
 - **Prompts:** system and task prompts are stored in `agent/prompts/` and versioned with the code. Each proposal records the prompt version that produced it.
 - **Guardrails on the agent:** max replays per run, no replay of expired messages, rate limits still apply, PII masked before anything reaches the model, and every proposal requires human approval.
 - **Human-approved replay:** approval and replay queueing commit together. The delivery worker consumes only approved requests and calls Issue B's existing replay workflow. Stable workflow IDs and database row locks make retries after crashes safe; the console shows dispatch status separately from delivery outcome.
@@ -391,13 +391,15 @@ flowchart LR
 | A07 Identification and Authentication Failures | Producers publishing events | Signed service tokens per producer; kill switch per producer |
 | A09 Security Logging and Monitoring Failures | Audit trail | Full delivery and attempt log in Postgres; OpenTelemetry traces |
 
-**LLM-specific risks (OWASP Top 10 for LLM Applications):**
+**LLM-specific risks** ([OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/))
 
 | Risk | Control |
 |---|---|
-| Prompt injection (message content tries to instruct the agent) | Message bodies are excluded entirely; reason, provider and error code use closed vocabularies; the agent cannot act without human approval |
-| Sensitive information disclosure | PII masked before it reaches the model |
-| Excessive agency | Read-only tools; one `propose_action` tool; human approval; replay cap |
+| LLM01 Prompt injection | Message bodies are excluded. Reason, provider, and error code use closed vocabularies. The console checks the recommended action against the masked snapshot. |
+| LLM02 Sensitive information disclosure | The model receives only allowlisted triage fields. |
+| LLM03 Excessive agency | Fixed read-only context queries and zero model-callable tools. An operator approves replay through a separate endpoint that enforces expiry and the replay cap. |
+| LLM06 Unbounded consumption | Bounded context and output, a request timeout, and atomic UTC daily budget reservations. |
+| LLM10 Improper output handling | The console validates the response schema and renders model rationale as text. |
 
 ### Token Economics
 
@@ -418,6 +420,11 @@ v2 made expiry precedence explicit to correct that failure.
 | Items evaluated / passing | 4 / 4 |
 | Estimated cost of this run | $0; actual billing depends on the Google project tier |
 | Default daily token budget | 100,000 tokens |
+
+The console shows the estimated cost of each evaluation and the sum of recorded
+evaluations for each DLQ item. The daily UTC budget includes reserved tokens.
+Set `AGENT_DAILY_USD_BUDGET` to also cap estimated daily spend at the configured
+token prices. If either cap cannot fit a request, the console uses rules-based triage.
 
 The reproducible [offline baseline](agent/evals/economics-baseline.json) records
 zero external calls, zero measured tokens and $0 spending; its reservation bounds

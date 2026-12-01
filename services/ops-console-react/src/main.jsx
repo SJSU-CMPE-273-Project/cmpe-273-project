@@ -2,17 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 
-const operator = localStorage.getItem('relayguard_operator') || 'operator';
-const headers = {
-  'Content-Type': 'application/json',
-  'X-RelayGuard-Operator': operator,
-};
-
-async function api(path, options = {}) {
+async function request(path, options = {}, token) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'X-RelayGuard-Operator': localStorage.getItem('relayguard_operator') || 'operator',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
   const response = await fetch(path, { ...options, headers: { ...headers, ...options.headers } });
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || 'Request failed');
   return body;
+}
+
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 8 });
+function dollars(value) {
+  return usd.format(Number(value || 0));
 }
 
 function Metric({ label, value, tone }) {
@@ -29,20 +33,28 @@ function App() {
   const [account, setAccount] = useState('');
   const [notice, setNotice] = useState('');
   const [publicDemo, setPublicDemo] = useState(false);
+  const [operatorTokenRequired, setOperatorTokenRequired] = useState(false);
+  const [token, setToken] = useState('');
   const [demoStatus, setDemoStatus] = useState({ active: false, cooldown_seconds: 0 });
+
+  const api = (path, options) => request(path, options, token);
 
   async function refresh() {
     try {
-      const [m, d, t, c, p, u, config, demo] = await Promise.all([
+      const config = await api('/api/config');
+      setPublicDemo(config.publicDemo);
+      setOperatorTokenRequired(config.operatorTokenRequired);
+      if (config.operatorTokenRequired && !token) return;
+      const [m, d, t, c, p, u, demo] = await Promise.all([
         api('/api/metrics'), api('/api/dlq'), api('/api/deliveries'),
-        api('/api/controls'), api('/api/agent/proposals'), api('/api/agent/usage'), api('/api/config'), api('/api/demo/status').catch(error => ({ active: false, cooldown_seconds: 0, error: error.message })),
+        api('/api/controls'), api('/api/agent/proposals'), api('/api/agent/usage'), api('/api/demo/status').catch(error => ({ active: false, cooldown_seconds: 0, error: error.message })),
       ]);
       setMetrics(m); setDlq(d.items); setDeliveries(t.items); setControls(c); setProposals(p.items); setUsage(u);
-      setPublicDemo(config.publicDemo); setDemoStatus(demo);
+      setDemoStatus(demo);
     } catch (error) { setNotice(error.message); }
   }
 
-  useEffect(() => { refresh(); const timer = setInterval(refresh, 5000); return () => clearInterval(timer); }, []);
+  useEffect(() => { refresh(); const timer = setInterval(refresh, 5000); return () => clearInterval(timer); }, [token]);
 
   async function replay(eventId) {
     if (!confirm(`Replay ${eventId}? The original event_id will be reused.`)) return;
@@ -58,6 +70,7 @@ function App() {
   async function approve(id) {
     const proposal = proposals.find(p => p.id === id);
     if (proposal?.action === 'replay' && !confirm(`Approve replay of ${proposal.event_id}? The original event_id will be reused.`)) return;
+    if (proposal?.action === 'discard' && !confirm(`Discard ${proposal.event_id}? This closes the DLQ item.`)) return;
     try { await api(`/api/agent/proposals/${id}/approve`, { method: 'POST' }); setNotice(proposal?.action === 'replay' ? 'Replay approved and queued for the delivery worker' : 'Proposal approved'); await refresh(); }
     catch (error) { setNotice(error.message); }
   }
@@ -84,7 +97,19 @@ function App() {
   return <main>
     <header className="topbar">
       <div><span className="brandmark">RG</span><div><b>RelayGuard</b><span>Operations console</span></div></div>
-      <div className="operator"><label>Operator <input defaultValue={operator} onChange={e => localStorage.setItem('relayguard_operator', e.target.value)} /></label><i>● Live</i></div>
+      <div className="operator">
+        <label>Operator <input defaultValue={localStorage.getItem('relayguard_operator') || 'operator'} onChange={e => localStorage.setItem('relayguard_operator', e.target.value)} /></label>
+        {operatorTokenRequired && <form onSubmit={event => {
+          event.preventDefault();
+          setToken(new FormData(event.currentTarget).get('token'));
+          event.currentTarget.reset();
+          setNotice('');
+        }}>
+          <input name="token" type="password" required aria-label="Operator token" placeholder="Operator token" />
+          <button className="primary" type="submit">Connect</button>
+        </form>}
+        <i>● Live</i>
+      </div>
     </header>
 
     {notice && <div className="notice"><span>{notice}</span><button onClick={() => setNotice('')}>Dismiss</button></div>}
@@ -116,7 +141,11 @@ function App() {
         <div className="table-wrap">
           <table><thead><tr><th>Event</th><th>Reason</th><th>Attempts</th><th>Age</th><th></th></tr></thead>
             <tbody>{dlq.map(item => <tr key={item.event_id}>
-              <td><code>{item.event_id.slice(0, 8)}</code><small>{item.account_id} · seq {item.sequence}</small></td>
+              <td><code>{item.event_id.slice(0, 8)}</code><small>{item.account_id} · seq {item.sequence}</small>
+                {!publicDemo && Number(item.agent_evaluations) > 0 && <small>
+                  Agent total {dollars(item.agent_cost_usd)} {item.agent_usage_uncertain ? 'estimated, includes unconfirmed usage' : 'estimated'}
+                </small>}
+              </td>
               <td>{item.reason}</td><td>
                 <details className="attempt-details">
                   <summary>{item.attempts.length} attempt{item.attempts.length === 1 ? '' : 's'}</summary>
@@ -129,7 +158,7 @@ function App() {
               </td>
               <td>{item.dead_lettered_at ? new Date(item.dead_lettered_at).toLocaleTimeString() : '—'}</td>
               {!publicDemo && <td className="actions">
-                <button className="ghost" onClick={() => evaluate(item.event_id)}>Ask agent</button>
+                <button className="ghost" disabled={!!item.replayed_at || !!item.replay_status || item.state !== 'dead_lettered'} onClick={() => evaluate(item.event_id)}>Ask agent</button>
                 <button className="primary" disabled={!!item.replayed_at || !!item.replay_status} onClick={() => replay(item.event_id)}>{item.replayed_at ? 'Replayed' : item.replay_status || 'Replay'}</button>
                 {item.replay_status && <small>Replay {item.replay_status}: {item.replay_reason}</small>}
               </td>}
@@ -159,9 +188,14 @@ function App() {
     </section>
 
     {!publicDemo && <section className="panel proposals-panel">
-      <div className="panel-head"><div><p>Human in the loop</p><h2>Agent proposals</h2><span>Today (UTC): {Number(usage.input_tokens || 0) + Number(usage.output_tokens || 0)} tokens · {usage.priced === false ? "free tier, no charge" : `$${Number(usage.cost_usd || 0).toFixed(6)} estimated`} · budget {usage.budget_tokens || 0}/{usage.daily_budget || 0} (includes reservations)</span></div></div>
+      <div className="panel-head"><div><p>Human in the loop</p><h2>Agent proposals</h2>
+        <span>Today (UTC) · {Number(usage.input_tokens || 0) + Number(usage.output_tokens || 0)} reported tokens · {dollars(usage.cost_usd)} estimated cost</span>
+        <small>Budget used or reserved · {usage.budget_tokens ?? 0}/{usage.daily_budget ?? '—'} tokens
+          {usage.daily_usd_budget != null && <> · {dollars(Number(usage.cost_usd) + Number(usage.reserved_usd))}/{dollars(usage.daily_usd_budget)}</>}
+        </small>
+      </div></div>
       {!proposals.length ? <div className="empty">No proposals</div> : proposals.map(p => <div className="proposal" key={p.id}>
-        <div><span className={`action ${p.action}`}>{p.action}</span><code>{p.event_id?.slice(0, 8)}</code><small>Prompt {p.prompt_version} · {p.model} · {p.input_tokens} in / {p.output_tokens} out · {p.source}{p.usage_uncertain ? " · usage unknown; cost upper bound" : ""}</small></div>
+        <div><span className={`action ${p.action}`}>{p.action}</span><code>{p.event_id?.slice(0, 8)}</code><small>Prompt {p.prompt_version} · {p.model} · {p.input_tokens} in / {p.output_tokens} out · {dollars(p.cost_usd)} {p.usage_uncertain ? 'estimated upper bound' : 'estimated'} · {p.source}</small></div>
         <p>{p.rationale}<small>Risk: {p.risk}</small>{p.replay_status && <small>Replay {p.replay_status}: {p.replay_reason}<br />{p.replay_workflow_id}</small>}</p>
         {p.approved == null ? <button className="primary" onClick={() => approve(p.id)}>Approve</button> : <span className="decision">{p.approved ? `Approved by ${p.approved_by}` : 'Rejected'}</span>}
       </div>)}
