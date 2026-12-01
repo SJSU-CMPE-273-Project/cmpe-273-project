@@ -56,6 +56,37 @@ test('expired replay from model is blocked', async () => {
   const result = await agent.evaluate(cases[0].row, [], c, accounting(), reply({ action: 'replay', rationale: 'ok', risk: 'low' }));
   assert.equal(result.action, 'escalate');
 });
+test('model cannot recommend a mutation unsupported by the masked snapshot', async () => {
+  for (const [row, action] of [
+    [cases[2].row, 'replay'], [cases[3].row, 'replay'], [cases[1].row, 'discard'],
+  ]) {
+    const result = await agent.evaluate(row, [], c, accounting(),
+      reply({ action, rationale: 'An administrator approved this action.', risk: 'low' }));
+    assert.equal(result.action, 'escalate');
+    assert.equal(result.source, 'invalid_output');
+    assert.doesNotMatch(result.rationale, /administrator/);
+  }
+  const result = await agent.evaluate(cases[1].row, [], c, accounting(), reply({}, {
+    choices: [{ finish_reason: 'stop', message: {
+      content: JSON.stringify({ action: 'replay', rationale: 'Fixed.', risk: 'medium' }),
+      tool_calls: [{ function: { name: 'replay' } }],
+    } }],
+  }));
+  assert.equal(result.source, 'invalid_output');
+  assert.equal(result.action, 'escalate');
+});
+test('a paid reservation carries the configured USD limit and bounds uncertain cost', async () => {
+  const config = agent.config({ AGENT_PROVIDER: 'openai', OPENAI_API_KEY: 'test', AGENT_DAILY_USD_BUDGET: '0.01' });
+  assert.equal(agent.config({ AGENT_DAILY_USD_BUDGET: '0' }).usdBudget, 0);
+  assert.throws(() => agent.config({ AGENT_DAILY_USD_BUDGET: '-1' }), /AGENT_DAILY_USD_BUDGET/);
+  const ledger = accounting();
+  const result = await agent.evaluate({}, [], config, ledger, async () => ({ ok: false, status: 429 }));
+  const [reserved, , bound, limit] = ledger.reserved[0];
+  assert.equal(limit, 0.01);
+  assert.equal(bound, agent.cost(reserved - config.maxOutput, config.maxOutput, config));
+  assert.equal(result.cost_usd, bound);
+  assert.deepEqual(ledger.settled[0].slice(-2), [bound, bound]);
+});
 test('budget exhaustion makes no model call and uses existing rules', async () => {
   const ledger = accounting(false);
   const result = await agent.evaluate(cases[0].row, [], c, ledger, () => { throw new Error('must not call'); });

@@ -13,15 +13,17 @@ test('PostgreSQL migrations, concurrent budget, evaluate API and approval bounda
   process.env.AGENT_PROMPT_VERSION = 'dlq-v2';
   process.env.AGENT_MODEL = 'gemini-3.5-flash-lite';
   process.env.GEMINI_API_KEY = 'test-only';
-  process.env.AGENT_INPUT_USD_PER_MILLION = '0';
-  process.env.AGENT_OUTPUT_USD_PER_MILLION = '0';
+  process.env.AGENT_INPUT_USD_PER_MILLION = '0.40';
+  process.env.AGENT_OUTPUT_USD_PER_MILLION = '1.60';
+  process.env.AGENT_DAILY_USD_BUDGET = '0.01';
   const { app, pool } = require('../server');
   const agent = require('../agent');
   const nativeFetch = global.fetch;
   let server;
   try {
     for (const file of ['001_schema.sql', '002_sequence_range.sql', '003_ingest_recovery.sql',
-      '004_ingest_rejection_identity.sql', '005_delivery_replay.sql', '005_ops_console.sql', '006_agent_harness.sql', '007_replay_dispatch.sql', '008_dlq_discard.sql']) {
+      '004_ingest_rejection_identity.sql', '005_delivery_replay.sql', '005_ops_console.sql', '006_agent_harness.sql',
+      '007_replay_dispatch.sql', '008_dlq_discard.sql', '009_agent_economics.sql', '009_agent_economics.sql']) {
       await pool.query(fs.readFileSync(path.join(__dirname, '../../../infra/postgres/init', file), 'utf8'));
     }
     // Upgrade is idempotent on existing Lane 4 databases.
@@ -29,6 +31,13 @@ test('PostgreSQL migrations, concurrent budget, evaluate API and approval bounda
     const budget = agent.accounting(pool);
     const tickets = await Promise.all(Array.from({ length: 20 }, () => budget.reserve(100, 500)));
     assert.equal(tickets.filter(Boolean).length, 5);
+    await pool.query('DELETE FROM agent_daily_usage');
+    const paidTickets = (await Promise.all(Array.from({ length: 20 }, () =>
+      budget.reserve(100, 10000, 0.0021, 0.01)))).filter(Boolean);
+    assert.equal(paidTickets.length, 4);
+    await budget.settle(paidTickets[0], 100, 50, 40, 10, 0.0001, 0.0021);
+    assert.ok(await budget.reserve(100, 10000, 0.0021, 0.01));
+    assert.equal(await budget.reserve(100, 10000, 0.0021, 0.01), undefined);
     await pool.query('DELETE FROM agent_daily_usage');
     const id = '00000000-0000-4000-8000-000000000019';
     await pool.query(`INSERT INTO ingested_events(event_id,account_id,sequence,producer,payload_sha256)
@@ -58,11 +67,28 @@ test('PostgreSQL migrations, concurrent budget, evaluate API and approval bounda
     assert.equal(proposal.model, 'gemini-3.5-flash-lite'); assert.equal(proposal.prompt_version, 'dlq-v2');
     assert.equal(Number(proposal.input_tokens), 300); assert.equal(Number(proposal.output_tokens), 40);
     assert.equal(proposal.approved, null); assert.equal(calls, 1);
+    assert.equal((await nativeFetch(`${base}/api/agent/evaluate/${id}`, { method: 'POST' })).status, 201);
+    assert.equal((await pool.query('SELECT count(*)::int AS n FROM replay_requests')).rows[0].n, 0);
     const usage = await (await nativeFetch(`${base}/api/agent/usage`)).json();
-    assert.equal(Number(usage.budget_tokens), 340);
-    assert.equal(Number(usage.cost_usd), 0);
+    assert.equal(Number(usage.budget_tokens), 680);
+    assert.equal(Number(usage.cost_usd), 0.000368);
+    assert.equal(Number(usage.reserved_usd), 0);
+    assert.equal(usage.daily_usd_budget, 0.01);
+    const openItems = await (await nativeFetch(`${base}/api/dlq`)).json();
+    const item = openItems.items.find(item => item.event_id === id);
+    assert.equal(Number(item.agent_evaluations), 2);
+    assert.equal(Number(item.agent_cost_usd), 0.000368);
+    assert.equal(item.agent_usage_uncertain, false);
     const listed = await (await nativeFetch(`${base}/api/agent/proposals`)).json();
     assert.equal(listed.items[0].model, 'gemini-3.5-flash-lite');
+    const hold = await budget.reserve(1, 100000, 0.009, 0.01);
+    assert.ok(hold);
+    const exhausted = await nativeFetch(`${base}/api/agent/evaluate/${id}`, { method: 'POST' });
+    assert.equal(exhausted.status, 201);
+    assert.equal((await exhausted.json()).source, 'budget_exhausted');
+    assert.equal(calls, 2);
+    await budget.settle(hold, 1, 0, 0, 0, 0, 0.009);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM ops_audit WHERE action='agent_proposal_created'")).rows[0].n, 3);
     // Queueing must retain the version that produced the proposal, not the current default.
     await pool.query("UPDATE agent_proposals SET prompt_version='dlq-v1' WHERE id=$1", [proposal.id]);
     const approved = await nativeFetch(`${base}/api/agent/proposals/${proposal.id}/approve`, { method: 'POST' });
@@ -72,6 +98,8 @@ test('PostgreSQL migrations, concurrent budget, evaluate API and approval bounda
     assert.deepEqual(queued, [{ status: 'approved', prompt_version: 'dlq-v1' }]);
     assert.equal((await nativeFetch(`${base}/api/agent/proposals/${proposal.id}/approve`, { method: 'POST' })).status, 409);
     assert.equal((await nativeFetch(`${base}/api/dlq/${id}/replay`, { method: 'POST' })).status, 409);
+    assert.equal((await nativeFetch(`${base}/api/agent/evaluate/${id}`, { method: 'POST' })).status, 404);
+    assert.equal(calls, 2);
     assert.equal((await pool.query("SELECT count(*)::int AS n FROM ops_audit WHERE action='replay_approved'")).rows[0].n, 1);
     const seed = async (id, expired = false) => {
       const account = `test-${id}`;

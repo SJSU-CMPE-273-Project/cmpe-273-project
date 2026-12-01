@@ -16,6 +16,10 @@ button { cursor:pointer }button.primary,button.ghost { border-radius:6px;padding
 @media(max-width:900px){.metrics{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.proposal{grid-template-columns:150px 1fr}.proposal button,.proposal .decision{grid-column:2}}
 @media(max-width:600px){.topbar{padding:0 14px}.operator label{display:none}.metrics{padding:14px 14px 10px;grid-template-columns:1fr 1fr}.grid{padding:0 14px 10px}.timeline-panel,.proposals-panel{margin-left:14px;margin-right:14px}.metric:last-child{grid-column:1/-1}.proposal{grid-template-columns:1fr}.proposal button,.proposal .decision{grid-column:1}}
 .attempt-details { min-width: 130px; }
+.operator form { display:flex;gap:6px }
+.proposals-panel .panel-head small { display:block;margin-top:4px }
+button.ghost:disabled { opacity:.55;cursor:not-allowed }
+@media(max-width:480px){.operator form + i{display:none}.topbar:has(.operator form) .brandmark{display:none!important}}
 .attempt-details summary { cursor: pointer; color: #35536b; }
 .attempt-entry { display: grid; gap: 2px; margin-top: 7px; color: #60727b; font-size: 11px; }
 .attempt-entry b { color: #35536b; font-weight: 600; }

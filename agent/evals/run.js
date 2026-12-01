@@ -8,8 +8,17 @@ async function main() {
   const config = agent.config();
   if (!config.key) throw new Error(`${config.keyVariable} is required for live prompt evaluation (${config.provider})`);
   let used = 0;
-  const accounting = { async reserve(tokens, budget) { if (used + tokens > budget) return null; used += tokens; return true; },
-    async settle(_ticket, reserve, charged) { used += charged - reserve; } };
+  let spent = 0;
+  const accounting = {
+    async reserve(tokens, budget, usd, usdBudget) {
+      if (used + tokens > budget || (usdBudget !== null && spent + usd > usdBudget)) return null;
+      return true;
+    },
+    async settle(_ticket, _reserve, charged, _input, _output, usd) {
+      used += charged;
+      spent += usd;
+    },
+  };
   const results = [];
   for (const item of cases) {
     const result = await agent.evaluate(item.row, item.attempts, config, accounting);
