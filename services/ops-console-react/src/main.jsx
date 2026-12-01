@@ -165,4 +165,33 @@ function App() {
   </main>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+function LandingPage() {
+  return <main className="landing-page">
+    <header className="landing-nav">
+      <a className="landing-brand" href="/" aria-label="RelayGuard home">
+        <span className="brandmark">RG</span>
+        <span><b>RelayGuard</b><small>Reliable notification delivery</small></span>
+      </a>
+      <a className="nav-cta" href="/console">Open ops console <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <section className="landing-hero">
+      <span className="eyebrow">NOTIFICATION DELIVERY, UNDER CONTROL</span>
+      <h1>Messages<br /><em>in motion.</em></h1>
+      <p>Track each message from intake to delivery, and respond to failures with clear status and guarded recovery.</p>
+      <a className="hero-primary" href="/console">Open ops console <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section className="landing-benefits" aria-label="RelayGuard capabilities">
+      <div><b>In order</b><span>Per-account sequencing</span></div>
+      <div><b>In view</b><span>Delivery status and attempts</span></div>
+      <div><b>In control</b><span>Guarded failure recovery</span></div>
+    </section>
+
+    {/* <footer className="landing-footer"><span>RelayGuard</span><a href="/console">Ops console <span aria-hidden="true">↗</span></a></footer> */}
+  </main>;
+}
+
+const isConsoleRoute = window.location.pathname === '/console' || window.location.pathname.startsWith('/console/');
+document.title = isConsoleRoute ? 'RelayGuard Ops Console' : 'RelayGuard — Reliable notification delivery';
+createRoot(document.getElementById('root')).render(isConsoleRoute ? <App /> : <LandingPage />);

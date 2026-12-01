@@ -18,7 +18,8 @@
 POSTGRES_HOST_PORT=5434 docker compose up -d --build postgres ops-console demo-trigger
 ```
 
-Open `http://localhost:18090`.
+Open `http://localhost:18090` for the public landing page, then choose **Open ops console**.
+The console is also available directly at `http://localhost:18090/console`.
 Set `OPERATOR_TOKEN` to require Bearer authentication:
 
 ```bash

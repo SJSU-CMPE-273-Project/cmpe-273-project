@@ -315,7 +315,10 @@ app.post('/api/agent/proposals/:id/approve', mutationsDisabledInPublicDemo, auth
 });
 
 const dist = path.join(__dirname, 'dist');
-if (fs.existsSync(dist)) app.use(express.static(dist, { maxAge: '1h', index: 'index.html' }));
+if (fs.existsSync(dist)) {
+  app.use(express.static(dist, { maxAge: '1h', index: 'index.html' }));
+  app.get(['/console', '/console/'], (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+}
 
 app.use((_req, res) => res.status(404).json({ error: 'not found' }));
 app.use((error, _req, res, _next) => {
