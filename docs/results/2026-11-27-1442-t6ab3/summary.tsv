@@ -1,0 +1,7 @@
+run	worker	p99_ms	p50_ms	failover_s	verdict
+1	new	28138	1896	2.07	PASS
+2	old	4054	864	0.45	PASS
+3	new	2562	287	0.45	PASS
+4	old	7536	570	0.57	PASS
+5	new	2357	385	0.49	PASS
+6	old	1694	281	0.57	PASS
