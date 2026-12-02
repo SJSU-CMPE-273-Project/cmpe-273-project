@@ -1,0 +1,30 @@
+== T6: primary SMS provider outage 45s
+date: 2026-11-27T22:57:51Z   commit: c75405e
+params: rate=10/s target=iggy
+
+{"event": "run.start", "target": "iggy", "run_tag": "c9b39e", "events": 900, "seconds": 90.0, "phases": ["90s@10"]}
+[14:58:09] sms_primary cut
+[14:58:54] sms_primary restored
+[14:59:27] all events accounted for after 0s
+failover time: 0.57s (outage start -> first fallback delivery)
+p99 during outage run: 1694ms (SLO <= 30000ms)
+
+RelayGuard oracle report   run 104aee27   started 2026-11-27T22:57:54Z
+
+CHECK                RESULT  DETAIL
+-------------------- ------- --------------------------------------------------
+no loss              PASS    900 expected: 900 delivered, 0 missing
+no duplicates        PASS    900 unique events, 0 delivered more than once
+per-account order    PASS    900 deliveries across 50 accounts, 0 out of order
+latency              PASS    p50 281 ms, p99 1694 ms (target 2000 ms)
+no late delivery     PASS    328 deliveries with a TTL, 0 arrived after expiry
+
+OVERALL: PASS
+
+provider calls: 900 total (sms_primary 299, sms_secondary 601)
+  delivered 900
+idempotency honoured: True
+ledger: connected (0 expired/dead-lettered)
+
+graded on every check except: latency (reported above, not graded)
+T6: PASS

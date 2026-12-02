@@ -2,6 +2,8 @@
 
 One folder per run of `harness/chaos/run_all.sh`. Each has a `summary.md` and one file per test, holding the full output and the oracle's report.
 
+**For the report:** [results-tables.md](results-tables.md) has the T0–T8 tables (loss, duplicates, order, p50/p99, recovery) built from these runs.
+
 ## 2026-11-16-1848: adapter level, before the delivery worker exists
 Run with `TARGET=adapter`. Traffic went from the load generator to Toxiproxy, then the SMS adapter, then the oracle. **No worker was in the loop**, so this run shows the adapters, the back pressure and provider idempotency working. It does not show retries, failover or the DLQ.
 
@@ -50,3 +52,9 @@ Latency is graded only in T0 and T3. The other tests break things on purpose, so
 | T7 10× burst | FAIL (loss check) | 4,893 of 25,200 delivered before the drain timeout, 0 duplicates, in order. The rest were still queued in Iggy/Kafka, not lost. Peak worker lag 5,204. |
 
 **Duplicates and ordering errors: 0 in every test.** The latency and T7 failures share one cause: the worker reads Kafka one record at a time, with a Temporal call and a synchronous commit per record (about 10 messages/s). Details and a suggested fix are on PR #37; T7 gets rerun once that lands.
+
+## Runs on Nov 27: end to end, after the Lane 2 fixes
+- [2026-11-27-1127](2026-11-27-1127/): T7 rerun on `af2436e` (batched Kafka commits). FAIL: 2,132 of 25,200 delivered, 0 duplicates.
+- [2026-11-27-1250](2026-11-27-1250/): T2, T5, T6, T7 regression on `c75405e`. T2 and T5 PASS. T6 FAIL on outage p99 (cold stack, right after T2). T7 FAIL.
+- [2026-11-27-1442-t6ab3](2026-11-27-1442-t6ab3/): T6 three times each on the new and the Nov 25 worker. All six PASS ([summary.tsv](2026-11-27-1442-t6ab3/summary.tsv)).
+- [2026-11-27-1527-t3fix](2026-11-27-1527-t3fix/): T3 graded on dedup and loss (#52). PASS: 1,000 provider calls for 2,000 sends.

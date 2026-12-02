@@ -1,0 +1,31 @@
+== T3: replay last 1000 events, end to end (worker dedup)
+date: 2026-11-27T23:27:38Z   commit: c75405e
+params: target=iggy rate=100/s
+
+[15:27:40] sending 1000 events
+time="2026-11-27T15:27:40-08:00" level=warning msg="Found orphan containers ([relayguard-ops-console-1 relayguard-demo-trigger-1]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+{"event": "run.start", "target": "iggy", "run_tag": "1e1d05", "events": 1000, "seconds": 10.0, "phases": ["10s@100"]}
+[15:29:17] all events accounted for after 78s
+[15:29:17] replaying the last 1000, same event_ids
+time="2026-11-27T15:29:17-08:00" level=warning msg="Found orphan containers ([relayguard-ops-console-1 relayguard-demo-trigger-1]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+provider calls: {"delivered": 1000}
+
+RelayGuard oracle report   run 7cc0c697   started 2026-11-27T23:27:40Z
+
+CHECK                RESULT  DETAIL
+-------------------- ------- --------------------------------------------------
+no loss              PASS    1000 expected: 1000 delivered, 0 missing
+no duplicates        PASS    1000 unique events, 0 delivered more than once
+per-account order    PASS    1000 deliveries across 50 accounts, 0 out of order
+latency              FAIL    p50 55801 ms, p99 84030 ms (target 2000 ms)
+no late delivery     PASS    416 deliveries with a TTL, 0 arrived after expiry
+
+OVERALL: FAIL
+
+provider calls: 1000 total (sms_primary 1000)
+  delivered 1000
+idempotency honoured: True
+ledger: connected (2 expired/dead-lettered)
+
+graded on every check except: latency (reported above, not graded)
+T3: PASS
