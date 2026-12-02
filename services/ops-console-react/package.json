@@ -9,7 +9,8 @@
     "start": "node server.js",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "eval:live": "node ../../agent/evals/run.js"
   },
   "dependencies": {
     "express": "5.1.0",
