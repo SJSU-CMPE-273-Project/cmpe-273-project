@@ -25,6 +25,7 @@ RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) 
 | **Course** | CMPE 273 Enterprise Distributed Systems, Fall 2026, San José State University |
 | **Team** | GroupProject 8: Y-Nha Nguyen (team lead), Aaron Jiang, Katherine Li, Pooja Singh |
 | **Repository** | https://github.com/SJSU-CMPE-273-Project/cmpe-273-project |
+| **Project board** | [RelayGuard Sprint Board](https://github.com/orgs/SJSU-CMPE-273-Project/projects/1): every issue with its lane, sprint and status (Todo, In Progress, Done) |
 | **Work tracking** | GitHub [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) (one per task, labelled `lane-1` … `lane-4` or `team`) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones) (one per sprint). See [How we work](#how-we-work) |
 | **Live demo** | Single-node k3s droplet, Ops Console only, being set up ([#20][i20]) |
 | **Stack** | Apache Iggy, Apache Kafka, Temporal, PostgreSQL, Protobuf; services in Go, Java, Python, Ruby, Node.js and TypeScript/React; Toxiproxy for fault injection; OpenTelemetry + Jaeger for tracing |
@@ -632,7 +633,7 @@ approval. Caching and batching are future optimizations.
   2. Delivery core: Aaron
   3. Adapters and reliability harness: Pooja
   4. Ops Console, platform and course extras: Katherine
-- **Sprints** (GitHub milestones; see [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones)):
+- **Sprints** (GitHub milestones; see the [Sprint Board](https://github.com/orgs/SJSU-CMPE-273-Project/projects/1), [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones)):
 
   | Sprint | Dates | Goal |
   |---|---|---|
