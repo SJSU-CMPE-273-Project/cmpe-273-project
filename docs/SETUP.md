@@ -51,9 +51,10 @@ make reset                  # docker compose down -v (wipes all data)
 ## Apply new PostgreSQL migrations to an existing volume
 
 Files mounted under `/docker-entrypoint-initdb.d` run automatically only when
-Postgres initializes an empty data volume. Restarting or rebuilding the container
-does **not** apply newly added init scripts. Existing laptops should preserve their
-data and apply the two new migrations explicitly, in order:
+Postgres initializes a fresh, empty data volume. Restarting or rebuilding the
+container does **not** apply newly added init scripts. For an existing local volume,
+either run `make reset` (this wipes all local data) or manually apply both new
+migrations with `psql -f`, in order, preserving the existing data:
 
 ```bash
 docker compose exec -T postgres psql -U relayguard -d relayguard \
@@ -62,13 +63,13 @@ docker compose exec -T postgres psql -U relayguard -d relayguard \
   -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/006_ops_console.sql
 ```
 
-These commands do not wipe the volume. Confirm the migration filenames exist in
-your checkout before running them. For a brand-new database volume, `docker compose up`
-applies the init scripts automatically in filename order.
+The manual commands do not wipe the volume. Confirm the migration filenames exist
+in your checkout before running them. For a brand-new database volume,
+`docker compose up` applies the init scripts automatically in filename order.
 
 **PR handoff note:** reviewers and teammates upgrading an existing local database
-must be told to apply `005_delivery_replay.sql` and `006_ops_console.sql` manually;
-`make reset` is an alternative only if wiping local data is acceptable.
+must apply both new migrations manually, or use `make reset` only if wiping local
+data is acceptable.
 
 ## Adding your service to compose
 Add a block like this to `docker-compose.yml` and open a PR:
