@@ -2,6 +2,177 @@
 
 **CMPE 273 · Enterprise Distributed Systems · Team Project · GroupProject 8**
 
+RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) from producer teams in Java, Python and Ruby to the customer's phone with **no loss, no duplicates and per-customer order**, even when workers crash, providers go down or traffic spikes. Every claim is checked by a failure-test harness and an oracle that plays the customer's phone.
+
+**Status (Dec 1, 2026):** the full pipeline runs locally with Docker Compose: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. End to end, failure tests T1–T6 pass with **0 lost, 0 duplicate and 0 out-of-order deliveries** (full T0–T8 rerun on `main` on Dec 3, [#59][pr59]). The Ops Console and the LLM-based DLQ ops agent are merged ([#51][pr51], [#56][pr56]). Still open: end-to-end latency at normal load (T0) and draining a 10× burst (T7, [#50][i50]); the public droplet deploy ([#20][i20], [#55][pr55]). Final demo: Dec 7, 2026.
+
+## Contents
+
+- [At a glance](#at-a-glance)
+- [Team and contributions](#team-and-contributions)
+- [Services](#services)
+- [Documents and diagrams](#documents-and-diagrams)
+- [Failure-test results](#failure-test-results)
+- [Run it locally](#run-it-locally)
+- [Tests and CI](#tests-and-ci)
+- Project proposal: [Abstract](#abstract) · [Architecture](#proposed-architecture) · [Technology](#proposed-technology)
+- Addendum: [Graded requirements checklist](#graded-requirements-checklist) · [Design thinking](#design-thinking-stanford-dschool--ideo) · [Agentic harness](#agentic-harness-dlq-ops-agent) · [Security and OWASP](#security-and-owasp) · [Token economics](#token-economics) · [Deployment](#deployment) · [How we work](#how-we-work)
+
+## At a glance
+
+| | |
+|---|---|
+| **Course** | CMPE 273 Enterprise Distributed Systems, Fall 2026, San José State University |
+| **Team** | GroupProject 8: Y-Nha Nguyen (team lead), Aaron Jiang, Katherine Li, Pooja Singh |
+| **Repository** | https://github.com/SJSU-CMPE-273-Project/cmpe-273-project |
+| **Project board** | [RelayGuard Sprint Board](https://github.com/orgs/SJSU-CMPE-273-Project/projects/1): every issue with its lane, sprint and status (Todo, In Progress, Done) |
+| **Work tracking** | GitHub [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) (one per task, labelled `lane-1` … `lane-4` or `team`) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones) (one per sprint). See [How we work](#how-we-work) |
+| **Live demo** | Single-node k3s droplet, Ops Console only, being set up ([#20][i20]) |
+| **Stack** | Apache Iggy, Apache Kafka, Temporal, PostgreSQL, Protobuf; services in Go, Java, Python, Ruby, Node.js and TypeScript/React; Toxiproxy for fault injection; OpenTelemetry + Jaeger for tracing |
+| **Main claim** | One idempotency key from source event to provider call, plus one durable Temporal workflow per account, gives exactly-once, in-order delivery through crashes, replays and outages |
+
+## Team and contributions
+
+Work was split into four lanes, each with its own GitHub label. Shared work (proposal, design thinking, contract, token economics, review slides) was done together.
+
+<!-- Each member: please check your own row before this merges. -->
+
+| Member | Lane | What they own | Highlights | Merged PRs |
+|---|---|---|---|---|
+| **Y-Nha Nguyen** ([`ynguyen0`](https://github.com/ynguyen0)), team lead | 1 Ingest and producers; 2 Delivery core; 4 DLQ agent | Java, Python and Ruby producers; Iggy → Kafka ingest bridge; Temporal delivery worker; DLQ ops agent | Producers publish `NotificationRequested` to Iggy with per-account sequence numbers; Iggy init and contract bindings ([#45][i45]). Crash-recoverable ingest bridge. Per-account Temporal workflow, retries with jitter, circuit breakers and failover, 429 / `Retry-After` handling, DLQ with failure history and idempotent replay. Gemini DLQ triage with versioned prompts, eval CI, human-approved replay and daily token budgets | [#31][pr31], [#34][pr34], [#35][pr35], [#36][pr36], [#37][pr37], [#51][pr51], [#56][pr56] |
+| **Aaron Jiang** ([`ajiaron`](https://github.com/ajiaron)) | 2 Delivery core | OpenTelemetry tracing in the delivery worker ([#12][i12]) | <!-- Aaron: add your work here --> | |
+| **Katherine Li** ([`kjli03`](https://github.com/kjli03)) | 4 Ops Console and platform | React Ops Console; deployment; landing page | Ops Console: DLQ list, replay and live metrics ([#18][i18], [#55][pr55]). Fixed Postgres crashing on Apple Silicon ([#21][i21]). k3s droplet deployment ([#20][i20]) and public landing page ([#26][i26]). Reviewed and merged [#2][pr2] and [#33][pr33] | [#55][pr55] (open) |
+| **Pooja Singh** ([`Psinghvisen`](https://github.com/Psinghvisen)) | 3 Adapters and reliability harness | SMS and push/email adapters; oracle; load generator; chaos scripts T0–T8; results | Wrote the proposal and the platform scaffold (Compose stack, Protobuf contract, schema). Ruby SMS adapters (primary and secondary) behind Toxiproxy with a bulkhead and 429 back pressure. Node push/email adapter as the last fallback channel. Oracle ("fake phone") that grades every run on loss, duplicates, order, latency and TTL. Load generator, one script per failure test, and a one-command runner. Ran the end-to-end tests and wrote up the results ([#40][pr40], [#53][pr53], [#54][pr54]). Review fixes on the agent ([#51][pr51]) | [#1][pr1], [#2][pr2], [#3][pr3], [#29][pr29], [#32][pr32], [#33][pr33] |
+
+Sprint goals and dates are in [How we work](#how-we-work); who owns which folder is in [`docs/OWNERSHIP.md`](docs/OWNERSHIP.md).
+
+## Services
+
+Every service talks through one Protobuf contract ([`contracts/`](contracts/README.md)), so each team publishes or consumes in its own language.
+
+| Service | Language | Role | Lane | README |
+|---|---|---|---|---|
+| Core banking producer | Java | Deposit events, in order (pending, then confirmed) | 1 | [`services/core-banking-java`](services/core-banking-java/README.md) |
+| Fraud engine producer | Python | Fraud-alert events | 1 | [`services/fraud-engine-python`](services/fraud-engine-python/README.md) |
+| Auth / OTP producer | Ruby | One-time-code events (5 min TTL) | 1 | [`services/auth-otp-ruby`](services/auth-otp-ruby/README.md) |
+| Ingest bridge | Go | Iggy → Kafka, dedup on `event_id`, keyed by `account_id` | 1 | [`services/ingest-bridge-go`](services/ingest-bridge-go/README.md) |
+| Delivery worker | Go | One Temporal workflow per account: retries, circuit breaker, failover, DLQ, replay | 2 | [`services/delivery-worker-go`](services/delivery-worker-go/README.md) |
+| SMS adapter (primary and secondary) | Ruby | SMS "providers" behind Toxiproxy; bulkhead and 429 back pressure | 3 | [`services/sms-adapter-ruby`](services/sms-adapter-ruby/README.md) |
+| Push / email adapter | Node.js | Last fallback channel | 3 | [`services/push-email-adapter-node`](services/push-email-adapter-node/README.md) |
+| Ops Console | TypeScript / React | Message timeline, DLQ, replay, agent suggestions | 4 | [`services/ops-console-react`](services/ops-console-react/README.md) |
+| Oracle | Python | Fake phone: records every delivery and checks the invariants | 3 | [`harness/oracle`](harness/oracle/README.md) |
+| Load generator | Python (plus a Go Iggy ingest probe) | Normal load, 10× burst, replay of past events | 3 | [`harness/load-generator`](harness/load-generator/README.md) |
+
+## Documents and diagrams
+
+| Document | Where |
+|---|---|
+| System overview and per-account delivery workflow (diagrams) | [Proposed Architecture](#proposed-architecture) in this README |
+| End-to-end guarantee, hop by hop | [How the end-to-end guarantee works](#how-the-end-to-end-guarantee-works-hop-by-hop) |
+| Graded requirements checklist (what the professor grades, and where) | [Graded Requirements Checklist](#graded-requirements-checklist) |
+| Design thinking: personas, empathy map, HMW, as-is vs. to-be | [Design Thinking](#design-thinking-stanford-dschool--ideo) |
+| Message contract (Protobuf, JSON Schema, fixtures, bindings) | [`contracts/README.md`](contracts/README.md) |
+| Database schema (dedup keys, delivery log, DLQ, agent tables) | [`infra/postgres/init/`](infra/postgres/init/) |
+| Reliability harness: invariants, SLOs, test matrix | [`harness/README.md`](harness/README.md) |
+| Failure-test results, one folder per run | [`docs/results/`](docs/results/README.md) |
+| DLQ agent prompts and evals | [`agent/prompts/`](agent/prompts/), [`agent/evals/`](agent/evals/) |
+| Security, OWASP and token economics | [Security and OWASP](#security-and-owasp), [Token Economics](#token-economics) |
+| Local setup and troubleshooting | [`docs/SETUP.md`](docs/SETUP.md) |
+| Who owns what | [`docs/OWNERSHIP.md`](docs/OWNERSHIP.md) |
+| Lane 3 briefing page (adapters, oracle, harness) | [`docs/relayguard-lane3-briefing.html`](docs/relayguard-lane3-briefing.html) |
+| Droplet deployment runbook | `deploy/k3s/README.md`, added with the Ops Console in [#55][pr55] |
+
+## Failure-test results
+
+Latest run: **Dec 3, 2026 on `main`**, end to end unless marked adapter level. Each test is a script in [`harness/chaos/`](harness/chaos/) that injects a fault and then asks the oracle for a report. The oracle checks five things on every run: no loss, no duplicates, per-account order, latency and no late delivery (TTL). Fault tests are graded on loss, duplicates, order and TTL, and each has its own recovery target; only T0 is also graded on latency (p99 ≤ 2 s).
+
+| Test | Fault injected | Lost / dup / out of order | Recovery | Verdict |
+|---|---|---|---|---|
+| T0 Baseline | None, 20/s for 60 s | 0 / 0 / 0 | p99 61.9 s end to end, median 2.0 s (target 2 s); 67 ms at adapter level | **FAIL** end to end (latency), PASS adapter level |
+| T1 Consumer down | SMS adapter stopped for 5 min | 0 / 0 / 0 | Drained 42.3 s after restart (target ≤ 120 s) | PASS |
+| T2 Crash | `kill -9` delivery worker mid-send | 0 / 0 / 0 | All messages accounted for 71 s after restart | PASS |
+| T3 Replay | Re-publish the last 1,000 events | 0 / 0 / 0 | 1,000 provider calls for 2,000 sends: every replay skipped | PASS |
+| T4 Ordering | Message N fails twice | 0 / 0 / 0 | Delivered 1, 2, 3 in order | PASS |
+| T5 Poison message | Provider always rejects one message | 0 / 0 / 0 | Lands in DLQ; replay after the fix delivers exactly once; second replay refused | PASS |
+| T6 Provider outage | Primary SMS provider down for 45 s | 0 / 0 / 0 | Failover in 0.44 s; p99 3.4 s during the outage (target ≤ 30 s) | PASS |
+| T7 Burst | 10× rate (200/s) for 2 min | 21,706 not delivered in the window / 0 / 0 | Did not drain in the window: the ingest bridge forwards about 30/s and delivery runs about 10/s ([#50][i50]); adapter level drains with 0 lost | **FAIL** end to end (loss), PASS adapter level |
+| T8 Slow provider | Provider hangs 5 s, bulkhead of 8 | n/a | Overflow gets 429 in 0.17 s; `/health` stays up | PASS (adapter level) |
+
+**Across every run: 0 duplicate deliveries and 0 order violations**, including the crash, replay, outage and overload tests. The open problem is throughput on the Iggy → Kafka → Temporal path: under the T7 burst the ingest bridge tops out near 30 events/s and delivery on the dev Temporal server near 10/s, which also shows up as T0's long latency tail. Full tables, run-by-run numbers and links to each oracle report: [`docs/results/results-tables.md`](docs/results/results-tables.md) ([#53][pr53], [#59][pr59]).
+
+## Run it locally
+
+Needs Docker with Compose v2 and about 6 GB of free RAM. Full details and common problems: [`docs/SETUP.md`](docs/SETUP.md).
+
+```bash
+make up                 # start the platform (docker compose up -d)
+make ps                 # all services running or healthy
+make topics             # lists the notifications.* Kafka topics
+```
+
+| UI | URL |
+|---|---|
+| Temporal (namespace `relayguard`) | http://localhost:8233 |
+| Jaeger tracing (after `make up-obs`) | http://localhost:16686 |
+| Toxiproxy API | http://localhost:8474 |
+
+Run the failure tests (results land in `docs/results/<timestamp>/` with a `summary.md`):
+
+```bash
+harness/chaos/run_all.sh                  # T0–T8
+harness/chaos/run_all.sh t3 t7            # only some tests
+TARGET=adapter harness/chaos/run_all.sh   # adapter-level T0, T3, T7 (no worker needed)
+```
+
+`make down` stops everything and keeps data; `make reset` wipes all volumes.
+
+## Tests and CI
+
+| What | Command |
+|---|---|
+| Contract bindings across languages | `make contracts-test` |
+| Delivery worker (Go) | `go test -race ./services/delivery-worker-go/...` |
+| Ops Console (unit tests and build) | `cd services/ops-console-react && npm ci && npm test && npm run build` |
+| Oracle and load generator (pytest) | `cd harness/oracle && pytest`, `cd harness/load-generator && pytest` |
+| DLQ agent prompt evals (live Gemini, needs `GEMINI_API_KEY`) | `node agent/evals/run.js` |
+
+**Continuous integration** ([`.github/workflows/agent-evals.yml`](.github/workflows/agent-evals.yml)) runs on changes to the agent, Ops Console, delivery worker or schema:
+
+| Job | What it runs |
+|---|---|
+| `harness` | PostgreSQL 16 service; Ops Console `npm ci`, `npm test`, `npm run build`; `go test -race` on the delivery worker |
+| `live-prompts` | Live prompt evals against Gemini with the active `dlq-v2` prompt (pushes and manual runs only, because fork PRs can't read secrets); uploads the eval report |
+
+---
+
+*The original project proposal (submitted Oct 13, 2026) follows, then the November addendum covering the remaining graded requirements.*
+
+[pr1]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/1
+[pr2]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/2
+[pr3]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/3
+[pr29]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/29
+[pr31]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/31
+[pr32]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/32
+[pr33]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/33
+[pr34]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/34
+[pr35]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/35
+[pr36]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/36
+[pr37]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/37
+[pr40]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/40
+[pr51]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/51
+[pr53]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/53
+[pr59]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/59
+[pr54]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/54
+[pr55]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/55
+[pr56]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/56
+[i12]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/12
+[i18]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/18
+[i20]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/20
+[i21]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/21
+[i26]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/26
+[i45]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/45
+[i50]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/50
+
 ---
 
 ## Title
@@ -237,21 +408,6 @@ Reported metrics: end-to-end latency (p50/p99, event → provider ack), loss rat
 
 ---
 
-## Team
-
-**GroupProject 8**
-
-| Name | Role |
-|---|---|
-| Y-Nha Nguyen | Team lead |
-| Aaron Jiang | |
-| Katherine Li | |
-| Pooja Singh | |
-
-**Repository:** https://github.com/SJSU-CMPE-273-Project/cmpe-273-project
-
----
-
 ## Addendum (updated November 2026)
 
 This section adds the parts of the project that the course grades but the original proposal did not cover: design thinking, the agentic harness, security and OWASP, token economics, deployment, and how the team works. The original proposal above is unchanged.
@@ -478,7 +634,7 @@ approval. Caching and batching are future optimizations.
   2. Delivery core: Aaron
   3. Adapters and reliability harness: Pooja
   4. Ops Console, platform and course extras: Katherine
-- **Sprints** (GitHub milestones; see [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones)):
+- **Sprints** (GitHub milestones; see the [Sprint Board](https://github.com/orgs/SJSU-CMPE-273-Project/projects/1), [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones)):
 
   | Sprint | Dates | Goal |
   |---|---|---|
