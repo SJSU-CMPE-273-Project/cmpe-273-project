@@ -32,21 +32,21 @@ The oracle measures the SLIs (service level indicators); the harness grades each
 
 | SLI (what we measure) | SLO (target) | Kind | Graded by | Measured |
 |---|---|---|---|---|
-| Events accounted for (delivered, expired or DLQ) | **100%** | invariant: any miss fails | oracle `no loss`, every test | 100% in T0–T6 · **T7 burst: 4%** (#50) |
+| Events accounted for (delivered, expired or DLQ) | **100%** | invariant: any miss fails | oracle `no loss`, every test | 100% in T0–T6 · **T7 burst: 14%** (#50) |
 | Events delivered more than once | **0** | invariant | oracle `no duplicates`, every test | **0 in every run** |
 | Per-account order violations | **0** | invariant | oracle `per-account order`, every test | **0 in every run** |
 | OTPs delivered after `expires_at` | **0** | invariant | oracle `no late delivery`, every test | 0 in every run |
-| End-to-end latency, normal load | **p99 ≤ 2 s** | SLO | oracle `latency` (`P99_TARGET_MS`), T0 only | **p99 10.6 s** (T0, Nov 25), adapters alone 67 ms |
-| Latency during a 45 s provider outage | **p99 ≤ 30 s** | SLO | T6 (`OUTAGE_P99_MS`) | p99 2.6 s warm (28.1 s first run after a rebuild) |
-| Failover to the secondary provider | **≤ 5 s** | SLO | reported by T6 | 0.45–2.07 s |
-| Backlog drained after a 5-min adapter outage | **≤ 2 min** | SLO | T1 (`DRAIN_SLO`) | 40.7 s |
-| Overloaded adapter refuses at once (bulkhead) | **429 within 1 s, `/health` stays up** | SLO | T8 (`FAST`) | slowest 429 0.137 s, `/health` 4 ms |
+| End-to-end latency, normal load | **p99 ≤ 2 s** | SLO | oracle `latency` (`P99_TARGET_MS`), T0 only | **p99 61.9 s**, p50 2.0 s (T0, Dec 3), adapters alone 67 ms |
+| Latency during a 45 s provider outage | **p99 ≤ 30 s** | SLO | T6 (`OUTAGE_P99_MS`) | p99 3.4 s (Dec 3); 28.1 s on a first run after a rebuild (Nov 27) |
+| Failover to the secondary provider | **≤ 5 s** | SLO | reported by T6 | 0.44 s (Dec 3); 0.45–2.07 s earlier |
+| Backlog drained after a 5-min adapter outage | **≤ 2 min** | SLO | T1 (`DRAIN_SLO`) | 42.3 s (Dec 3) |
+| Overloaded adapter refuses at once (bulkhead) | **429 within 1 s, `/health` stays up** | SLO | T8 (`FAST`) | slowest 429 0.170 s, `/health` 12 ms (Dec 3) |
 | Delivered without going to the DLQ, normal load | **≥ 99.9%** | SLO | not graded yet: DLQ count / total | 100% (T0: 1,200 of 1,200) |
 | A replayed DLQ message is delivered | **exactly once** | invariant | T5 | 0× before, 1× after, second replay refused |
 
 **Why latency is graded only in T0.** The 2 s target is for normal load. Fault tests (T1–T7) hold messages back on purpose (an adapter is down, the worker is killed, a burst is queued), so their latency is reported but not graded; each has its own recovery target in the table instead.
 
-**Where we miss.** T0's p99 is 10.6 s end to end against 2 s, and the T7 burst does not drain inside the test window. Both trace back to the same place: the Iggy → Kafka → Temporal path on a dev Temporal server (`start-dev`, SQLite, about one CPU core). We keep the 2 s target rather than loosen it to fit; the gap is the honest result.
+**Where we miss.** T0's p99 is 61.9 s end to end against 2 s (Dec 3; median 2.0 s), and the T7 burst does not drain inside the test window. Both trace back to the Iggy → Kafka → Temporal path: under the burst the ingest bridge forwards about 30 records/s and delivery on the dev Temporal server (`start-dev`, SQLite, about one CPU core) about 10/s. We keep the 2 s target rather than loosen it to fit; the gap is the honest result.
 
 An **SLA** is the external promise built on these, for example "fraud alerts delivered within 30 s, 99.9% of the month". We'd state it on the landing page, but a class project has no customer to owe penalties to.
 
