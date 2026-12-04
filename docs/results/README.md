@@ -58,3 +58,25 @@ Latency is graded only in T0 and T3. The other tests break things on purpose, so
 - [2026-11-27-1250](2026-11-27-1250/): T2, T5, T6, T7 regression on `c75405e`. T2 and T5 PASS. T6 FAIL on outage p99 (cold stack, right after T2). T7 FAIL.
 - [2026-11-27-1442-t6ab3](2026-11-27-1442-t6ab3/): T6 three times each on the new and the Nov 25 worker. All six PASS ([summary.tsv](2026-11-27-1442-t6ab3/summary.tsv)).
 - [2026-11-27-1527-t3fix](2026-11-27-1527-t3fix/): T3 graded on dedup and loss (#52). PASS: 1,000 provider calls for 2,000 sends.
+
+## Dec 3: full T0–T8 on `main`
+First full run on `main` with everything merged (`b1195fd`: worker, DLQ, Ops Console agent, #52, #54). Fresh stack under its own compose project (empty volumes), one warm-up T0 first.
+
+- [2026-12-03-1448-main](2026-12-03-1448-main/): T0–T8. **T2–T8 are the results to use.** The laptop went to sleep twice around this run (macOS `pmset` log): 15 minutes during the warm-up and 14:49:45–14:54:22, inside T1's outage window. T0 here started while Kafka was still catching up from the first sleep. T0 and T1 were rerun below.
+- [2026-12-03-2003-t0t1](2026-12-03-2003-t0t1/): T0 and T1 again, with `caffeinate` keeping the machine awake, after a warm-up T0.
+
+| Test | Result | What it shows |
+|---|---|---|
+| T0 baseline | FAIL (latency) | 1,200/1,200, 0 duplicates, in order. p50 2.0 s, p99 61.9 s against 2 s (the first run gave 53.9 s). |
+| T1 adapter down 5 min | PASS | 1,796 delivered + 4 expired, 0 duplicates. Drained 42.3 s after restart. |
+| T2 kill worker | PASS | 1,200/1,200 after SIGKILL, all accounted for 71 s after restart. |
+| T3 replay 1,000 | PASS | 1,000 provider calls for 2,000 sends. |
+| T4 fail one message | PASS | Delivered in order 1 2 3. |
+| T5 poison message | PASS | DLQ, one replay, second replay refused. |
+| T6 provider outage | PASS | 900/900, failover 0.44 s, outage p99 3.4 s. |
+| T7 10× burst | FAIL (loss) | 3,484 of 25,200 delivered in the window, 0 duplicates, in order. The ingest bridge forwarded only 27–33 records/s and delivery ran at about 10/s; worker Kafka lag peaked at 128. See [results-tables.md](results-tables.md#table-3-t7-burst-over-time-end-to-end). |
+| T8 slow provider | PASS | 12 × 429 at once (slowest 0.170 s), `/health` 12 ms. |
+
+**Duplicates and ordering errors: 0 in every test**, same as every earlier run.
+
+**Lesson for the demo:** a laptop that sleeps mid-run produces what looks like a 15-minute system stall (the bridge's Kafka publish hangs, then logs `bridge backing off publish_kafka` and recovers). Keep the machine awake for long runs and for the live demo.

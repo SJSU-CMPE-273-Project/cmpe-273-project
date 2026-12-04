@@ -1,0 +1,33 @@
+== T1: SMS primary adapter down 300s
+date: 2026-12-03T22:49:34Z   commit: b1195fd
+params: rate=5/s target=iggy
+
+{"event": "run.start", "target": "iggy", "run_tag": "bdfad1", "events": 1800, "seconds": 360.0, "phases": ["360s@5"]}
+[14:54:31] stopping sms-adapter-primary
+ Container relayguard-main-sms-adapter-primary-1  Stopping
+ Container relayguard-main-sms-adapter-primary-1  Stopped
+ Container relayguard-main-sms-adapter-primary-1  Starting
+ Container relayguard-main-sms-adapter-primary-1  Started
+[14:59:33] sms-adapter-primary back
+[15:00:19] all events accounted for after 5s
+drain time after restart: 45.0s (SLO <= 120s)
+
+RelayGuard oracle report   run d08619f8   started 2026-12-03T22:49:35Z
+
+CHECK                RESULT  DETAIL
+-------------------- ------- --------------------------------------------------
+no loss              PASS    1800 expected: 1798 delivered, 2 expired, 0 missing
+no duplicates        PASS    1798 unique events, 0 delivered more than once
+per-account order    PASS    1798 deliveries across 50 accounts, 0 out of order
+latency              FAIL    p50 193 ms, p99 280394 ms (target 2000 ms)
+no late delivery     PASS    724 deliveries with a TTL, 0 arrived after expiry
+
+OVERALL: FAIL
+
+provider calls: 1798 total (sms_primary 235, sms_secondary 1563)
+  delivered 1798
+idempotency honoured: True
+ledger: connected (78 expired/dead-lettered)
+
+graded on every check except: latency (reported above, not graded)
+T1: PASS

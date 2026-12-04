@@ -1,0 +1,26 @@
+== T0: baseline, no faults
+date: 2026-12-03T22:48:20Z   commit: b1195fd
+params: target=iggy rate=20/s duration=60s
+
+{"event": "run.start", "target": "iggy", "run_tag": "c4cfe8", "events": 1200, "seconds": 60.0, "phases": ["60s@20"]}
+[14:49:34] all events accounted for after 8s
+load generator: 1200 events at 20.0/s, sink {"target": "iggy", "stream": "relayguard", "topic": "requests", "peak_backlog": 9, "acked": 1200, "batches": 1194, "produced": 1200}
+
+RelayGuard oracle report   run 08f17e76   started 2026-12-03T22:48:23Z
+
+CHECK                RESULT  DETAIL
+-------------------- ------- --------------------------------------------------
+no loss              PASS    1200 expected: 1200 delivered, 0 missing
+no duplicates        PASS    1200 unique events, 0 delivered more than once
+per-account order    PASS    1200 deliveries across 50 accounts, 0 out of order
+latency              FAIL    p50 1655 ms, p99 53855 ms (target 2000 ms)
+no late delivery     PASS    476 deliveries with a TTL, 0 arrived after expiry
+
+OVERALL: FAIL
+
+provider calls: 1200 total (sms_primary 1200)
+  delivered 1200
+idempotency honoured: True
+ledger: connected (76 expired/dead-lettered)
+
+T0: FAIL

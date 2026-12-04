@@ -1,0 +1,32 @@
+== T7: 10x burst for 120s
+date: 2026-12-03T23:06:02Z   commit: b1195fd
+params: target=iggy base=20/s peak=200/s
+
+[15:06:05] 30s at 20/s, 120s at 200/s, 30s at 20/s
+{"event": "run.start", "target": "iggy", "run_tag": "cbef8c", "events": 25200, "seconds": 180.0, "phases": ["30s@20", "120s@200", "30s@20"]}
+[15:12:10] still 'FAIL' after 180s
+load generator: achieved 140.0/s overall, max lateness 0.265s
+peak consumer lag (delivery-worker): 128 messages
+/private/tmp/claude-501/s/085647242371/scratchpad/wt-main/harness/chaos/t7_burst.sh: line 43: 12020 Terminated: 15          ( while :; do
+    dc exec -T kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --group "$GROUP" 2> /dev/null | awk '$2=="notifications.requested"{s+=$6} END{print s+0}'; sleep 5;
+done > "$LAG" )
+
+RelayGuard oracle report   run f88aae49   started 2026-12-03T23:06:05Z
+
+CHECK                RESULT  DETAIL
+-------------------- ------- --------------------------------------------------
+no loss              FAIL    25200 expected: 3484 delivered, 10 expired, 21706 missing
+no duplicates        PASS    3484 unique events, 0 delivered more than once
+per-account order    PASS    3484 deliveries across 32 accounts, 0 out of order
+latency              FAIL    p50 154014 ms, p99 291729 ms (target 2000 ms)
+no late delivery     PASS    1400 deliveries with a TTL, 0 arrived after expiry
+
+OVERALL: FAIL
+
+provider calls: 3484 total (sms_primary 3484)
+  delivered 3484
+idempotency honoured: True
+ledger: connected (89 expired/dead-lettered)
+
+graded on every check except: latency (reported above, not graded)
+T7: FAIL
