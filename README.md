@@ -4,7 +4,7 @@
 
 RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) from producer teams in Java, Python and Ruby to the customer's phone with **no loss, no duplicates and per-customer order**, even when workers crash, providers go down or traffic spikes. Every claim is checked by a failure-test harness and an oracle that plays the customer's phone.
 
-**Status (Dec 1, 2026):** the full pipeline runs locally with Docker Compose: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. End to end, failure tests T1–T6 pass with **0 lost, 0 duplicate and 0 out-of-order deliveries**. The Ops Console and the LLM-based DLQ ops agent are merged ([#51][pr51], [#56][pr56]). Still open: end-to-end latency at normal load (T0) and draining a 10× burst (T7, [#50][i50]); the public droplet deploy ([#20][i20], [#55][pr55]). Final demo: Dec 7, 2026.
+**Status (Dec 1, 2026):** the full pipeline runs locally with Docker Compose: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. End to end, failure tests T1–T6 pass with **0 lost, 0 duplicate and 0 out-of-order deliveries** (full T0–T8 rerun on `main` on Dec 3, [#59][pr59]). The Ops Console and the LLM-based DLQ ops agent are merged ([#51][pr51], [#56][pr56]). Still open: end-to-end latency at normal load (T0) and draining a 10× burst (T7, [#50][i50]); the public droplet deploy ([#20][i20], [#55][pr55]). Final demo: Dec 7, 2026.
 
 ## Contents
 
@@ -84,21 +84,21 @@ Every service talks through one Protobuf contract ([`contracts/`](contracts/READ
 
 ## Failure-test results
 
-Each test is a script in [`harness/chaos/`](harness/chaos/) that injects a fault and then asks the oracle for a report. The oracle checks five things on every run: no loss, no duplicates, per-account order, latency and no late delivery (TTL). Fault tests are graded on loss, duplicates, order and TTL, and each has its own recovery target; only T0 is also graded on latency (p99 ≤ 2 s).
+Latest run: **Dec 3, 2026 on `main`**, end to end unless marked adapter level. Each test is a script in [`harness/chaos/`](harness/chaos/) that injects a fault and then asks the oracle for a report. The oracle checks five things on every run: no loss, no duplicates, per-account order, latency and no late delivery (TTL). Fault tests are graded on loss, duplicates, order and TTL, and each has its own recovery target; only T0 is also graded on latency (p99 ≤ 2 s).
 
 | Test | Fault injected | Lost / dup / out of order | Recovery | Verdict |
 |---|---|---|---|---|
-| T0 Baseline | None, 20/s for 60 s | 0 / 0 / 0 | p99 10.6 s end to end (target 2 s); 67 ms at adapter level | **FAIL** end to end (latency), PASS adapter level |
-| T1 Consumer down | SMS adapter stopped for 5 min | 0 / 0 / 0 | Drained 40.7 s after restart (target ≤ 120 s) | PASS |
-| T2 Crash | `kill -9` delivery worker mid-send | 0 / 0 / 0 | All messages accounted for 75 s after restart | PASS |
+| T0 Baseline | None, 20/s for 60 s | 0 / 0 / 0 | p99 61.9 s end to end, median 2.0 s (target 2 s); 67 ms at adapter level | **FAIL** end to end (latency), PASS adapter level |
+| T1 Consumer down | SMS adapter stopped for 5 min | 0 / 0 / 0 | Drained 42.3 s after restart (target ≤ 120 s) | PASS |
+| T2 Crash | `kill -9` delivery worker mid-send | 0 / 0 / 0 | All messages accounted for 71 s after restart | PASS |
 | T3 Replay | Re-publish the last 1,000 events | 0 / 0 / 0 | 1,000 provider calls for 2,000 sends: every replay skipped | PASS |
 | T4 Ordering | Message N fails twice | 0 / 0 / 0 | Delivered 1, 2, 3 in order | PASS |
 | T5 Poison message | Provider always rejects one message | 0 / 0 / 0 | Lands in DLQ; replay after the fix delivers exactly once; second replay refused | PASS |
-| T6 Provider outage | Primary SMS provider down for 45 s | 0 / 0 / 0 | Failover in 0.45 s; p99 2.6 s during the outage (target ≤ 30 s) | PASS |
-| T7 Burst | 10× rate (200/s) for 2 min | 24,092 not delivered in the window / 0 / 0 | Worker could not drain the burst ([#50][i50]); adapter level drains with 0 lost | **FAIL** end to end (loss), PASS adapter level |
-| T8 Slow provider | Provider hangs 5 s, bulkhead of 8 | n/a | Overflow gets 429 in 0.14 s; `/health` stays up | PASS (adapter level) |
+| T6 Provider outage | Primary SMS provider down for 45 s | 0 / 0 / 0 | Failover in 0.44 s; p99 3.4 s during the outage (target ≤ 30 s) | PASS |
+| T7 Burst | 10× rate (200/s) for 2 min | 21,706 not delivered in the window / 0 / 0 | Did not drain in the window: the ingest bridge forwards about 30/s and delivery runs about 10/s ([#50][i50]); adapter level drains with 0 lost | **FAIL** end to end (loss), PASS adapter level |
+| T8 Slow provider | Provider hangs 5 s, bulkhead of 8 | n/a | Overflow gets 429 in 0.17 s; `/health` stays up | PASS (adapter level) |
 
-**Across every run: 0 duplicate deliveries and 0 order violations**, including the crash, replay, outage and overload tests. The open problem is throughput: the dev Temporal server on a laptop is the bottleneck for T0 latency and T7. Full tables, run-by-run numbers and links to each oracle report: [`docs/results/results-tables.md`](docs/results/results-tables.md) ([#53][pr53]).
+**Across every run: 0 duplicate deliveries and 0 order violations**, including the crash, replay, outage and overload tests. The open problem is throughput on the Iggy → Kafka → Temporal path: under the T7 burst the ingest bridge tops out near 30 events/s and delivery on the dev Temporal server near 10/s, which also shows up as T0's long latency tail. Full tables, run-by-run numbers and links to each oracle report: [`docs/results/results-tables.md`](docs/results/results-tables.md) ([#53][pr53], [#59][pr59]).
 
 ## Run it locally
 
@@ -161,6 +161,7 @@ TARGET=adapter harness/chaos/run_all.sh   # adapter-level T0, T3, T7 (no worker 
 [pr40]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/40
 [pr51]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/51
 [pr53]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/53
+[pr59]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/59
 [pr54]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/54
 [pr55]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/55
 [pr56]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/56
