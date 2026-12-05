@@ -1,0 +1,53 @@
+# One-shot setup jobs (same scripts as docker-compose's kafka-init / iggy-init).
+# Both are safe to re-run; deploy.sh deletes and re-creates them on each deploy.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-init
+  namespace: relayguard
+spec:
+  backoffLimit: 20             # retries until the broker is up
+  template:
+    spec:
+      enableServiceLinks: false
+      restartPolicy: OnFailure
+      containers:
+        - name: create-topics
+          image: apache/kafka:3.9.1
+          command: ["/bin/bash", "/scripts/create-topics.sh"]
+          env:
+            - { name: BOOTSTRAP, value: "kafka:9092" }
+            - { name: PARTITIONS, value: "6" }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+      volumes:
+        - name: scripts
+          configMap: { name: kafka-init }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: iggy-init
+  namespace: relayguard
+spec:
+  backoffLimit: 20
+  template:
+    spec:
+      enableServiceLinks: false
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: python:3.12.12-slim
+          command: ["python", "/scripts/init.py"]
+          env:
+            - { name: IGGY_HTTP_URL, value: "http://iggy:3000" }
+            - name: IGGY_ROOT_USERNAME
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: IGGY_ROOT_USERNAME } }
+            - name: IGGY_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: iggy-password } }
+            - { name: IGGY_PARTITIONS, value: "6" }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+      volumes:
+        - name: scripts
+          configMap: { name: iggy-init }

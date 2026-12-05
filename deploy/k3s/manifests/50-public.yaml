@@ -1,0 +1,197 @@
+# Public surface: ops console (2 replicas behind a Service) and the bounded
+# demo trigger, published at https://relayguard.duckdns.org through Traefik with
+# a Let's Encrypt certificate from cert-manager. Jaeger's UI is at /jaeger.
+# Nothing else (Postgres, Kafka, Iggy, Temporal, adapters, Toxiproxy) is exposed.
+
+# ------------------------------------------------------------- Demo trigger
+# Fixed, bounded smoke-test trigger the console calls; cluster-internal only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-trigger
+  namespace: relayguard
+spec:
+  selector: { app: demo-trigger }
+  ports:
+    - { name: http, port: 8099 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-trigger
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: demo-trigger }
+  template:
+    metadata:
+      labels: { app: demo-trigger }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: demo-trigger
+          image: relayguard/load-generator:main
+          imagePullPolicy: IfNotPresent
+          command: ["python", "/app/demo_trigger.py"]
+          env:
+            - { name: DEMO_TRIGGER_PORT, value: "8099" }
+            - { name: DEMO_TARGET, value: adapter }
+            - name: ORACLE_URL
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: ORACLE_URL } }
+            - name: ORACLE_ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: oracle-admin-token } }
+            - { name: ADAPTER_URL, value: "http://toxiproxy:21001" }
+          ports:
+            - { name: http, containerPort: 8099 }
+          readinessProbe:
+            httpGet: { path: /status, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+# -------------------------------------------------------------- Ops console
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-console
+  namespace: relayguard
+spec:
+  selector: { app: ops-console }
+  ports:
+    - { name: http, port: 3000 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-console
+  namespace: relayguard
+spec:
+  replicas: 2                  # Service load-balances public requests across both
+  selector:
+    matchLabels: { app: ops-console }
+  template:
+    metadata:
+      labels: { app: ops-console }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: ops-console
+          image: relayguard/ops-console:main
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PORT, value: "3000" }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-password } }
+            - name: DATABASE_URL
+              value: postgresql://relayguard:$(POSTGRES_PASSWORD)@postgres:5432/relayguard
+            - name: OPERATOR_TOKEN
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: operator-token } }
+            # Public site is read-only: replay / kill-switch actions return 403.
+            # Set to "false" to allow them for people holding OPERATOR_TOKEN.
+            - { name: PUBLIC_DEMO, value: "true" }
+            - { name: REPLAY_DAILY_CAP, value: "20" }
+            - { name: AGENT_PROMPT_VERSION, value: dlq-v2 }
+            - { name: AGENT_PROVIDER, value: gemini }
+            - name: GEMINI_API_KEY
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: gemini-api-key, optional: true } }
+            - { name: AGENT_DAILY_TOKEN_BUDGET, value: "100000" }
+            - name: ORACLE_URL
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: ORACLE_URL } }
+            - { name: DEMO_TRIGGER_URL, value: "http://demo-trigger:8099" }
+          ports:
+            - { name: http, containerPort: 3000 }
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/health, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000          # "node" user in node:22-alpine
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ops-console
+  namespace: relayguard
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: ops-console }
+---
+# ---------------------------------------------------------- HTTPS + routing
+# Let's Encrypt via HTTP-01 on Traefik. No account email is set on purpose.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef: { name: letsencrypt-account-key }
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: relayguard
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: relayguard
+  namespace: relayguard
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.middlewares: relayguard-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [relayguard.duckdns.org]
+      secretName: relayguard-tls
+  rules:
+    - host: relayguard.duckdns.org
+      http:
+        paths:
+          - path: /jaeger
+            pathType: Prefix
+            backend:
+              service: { name: jaeger, port: { number: 16686 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: ops-console, port: { number: 3000 } }

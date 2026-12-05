@@ -1,0 +1,70 @@
+# RelayGuard on one-node k3s (AWS EC2)
+
+Live at **https://relayguard.duckdns.org** (ops console). Traces: **/jaeger**.
+
+| | |
+|---|---|
+| Server | EC2 `m7i-flex.large` (2 vCPU, 8 GB), Ubuntu 24.04, 30 GB gp3, us-east-2 |
+| Address | Elastic IP `77.113.109.110`, DNS via DuckDNS `relayguard.duckdns.org` |
+| Cluster | k3s (Traefik ingress, `local-path` default StorageClass) + cert-manager |
+| Open ports | 22 (SSH, allow-listed IPs only), 80, 443. Nothing else is public. |
+
+## What runs where
+
+| Kind | Services | Storage |
+|---|---|---|
+| **StatefulSet + PVC** | Postgres (5 Gi), Kafka KRaft (5 Gi), Iggy (3 Gi), Temporal dev server (2 Gi, SQLite history) | persistent |
+| Deployment | ingest-bridge, delivery-worker ×2, toxiproxy, sms-adapter-primary/secondary, push-email-adapter, oracle, demo-trigger, ops-console ×2, Jaeger | ephemeral only (`readOnlyRootFilesystem`, `emptyDir` /tmp) |
+| Job | kafka-init (topics), iggy-init (stream/topic) | none |
+
+- **Load balancing:** the `ops-console` Service spreads public requests over 2 pods;
+  the 2 delivery workers share one Kafka consumer group, so partitions are split
+  between them and rebalance if one dies. PodDisruptionBudgets keep at least one of each up.
+- **Commit control:** unchanged from docker-compose: Postgres idempotency keys and
+  delivery ledger, Kafka append-only log, Temporal workflow history.
+- **Public surface:** only the ops console and Jaeger UI, through Traefik with a
+  Let's Encrypt certificate (HTTP redirects to HTTPS). `PUBLIC_DEMO=true` makes the
+  console read-only; operator actions return 403.
+- **Observability:** adapters and oracle export OTLP/HTTP to `jaeger:4318`.
+
+Manifests mirror `docker-compose.yml` (same service names, ports, scripts), so the
+code needs no changes. Repo files are loaded into ConfigMaps by `deploy.sh`:
+`infra/postgres/init/*.sql` (001 → 009, run on first start of an empty database),
+`infra/kafka/create-topics.sh`, `infra/iggy/init.py`, `infra/toxiproxy/toxiproxy.json`.
+
+## Deploy / update
+
+On the server (`ssh -i ~/.ssh/relayguard-273.pem ubuntu@77.113.109.110`):
+
+```sh
+git clone https://github.com/SJSU-CMPE-273-Project/cmpe-273-project.git ~/relayguard   # first time
+cd ~/relayguard && git pull
+deploy/k3s/build-images.sh          # builds images and loads them into k3s (no registry)
+deploy/k3s/deploy.sh                # config, secrets (first run only), all manifests
+kubectl -n relayguard get pods
+```
+
+After rebuilding an image, restart it, e.g. `kubectl -n relayguard rollout restart deploy/ops-console`.
+
+Secrets live only in the cluster (`relayguard-secrets`, random values created on
+first deploy). To enable the DLQ agent, add a Gemini key:
+
+```sh
+kubectl -n relayguard patch secret relayguard-secrets --type merge \
+  -p '{"stringData":{"gemini-api-key":"<key>"}}'
+kubectl -n relayguard rollout restart deploy/ops-console
+```
+
+## kubectl from a laptop
+
+The API port (6443) is not public. Tunnel it over SSH:
+
+```sh
+ssh -i ~/.ssh/relayguard-273.pem -f -N -L 6443:127.0.0.1:6443 ubuntu@77.113.109.110
+KUBECONFIG=~/.kube/relayguard-273.yaml kubectl -n relayguard get pods
+```
+
+## Cost
+
+About $2.40/day (instance + Elastic IP + disk), paid from AWS credits. Stop the
+instance when it is not needed; the Elastic IP and PVC data survive a stop/start.
