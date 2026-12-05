@@ -23,8 +23,10 @@ Live at **https://relayguard.duckdns.org** (ops console). Traces: **/jaeger**.
 - **Commit control:** unchanged from docker-compose: Postgres idempotency keys and
   delivery ledger, Kafka append-only log, Temporal workflow history.
 - **Public surface:** only the ops console and Jaeger UI, through Traefik with a
-  Let's Encrypt certificate (HTTP redirects to HTTPS). `PUBLIC_DEMO=true` makes the
-  console read-only; operator actions return 403.
+  Let's Encrypt certificate (HTTP redirects to HTTPS). Anyone can view the console
+  (dashboard, DLQ, metrics; test data only). `PUBLIC_DEMO=true` makes it read-only:
+  replay, kill switch and agent approval return 403. The "Run demo" trigger stays
+  available because it is bounded (3 events, then a cooldown).
 - **Observability:** adapters and oracle export OTLP/HTTP to `jaeger:4318`.
 
 Manifests mirror `docker-compose.yml` (same service names, ports, scripts), so the

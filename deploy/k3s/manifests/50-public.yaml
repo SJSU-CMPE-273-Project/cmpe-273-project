@@ -95,10 +95,12 @@ spec:
               valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-password } }
             - name: DATABASE_URL
               value: postgresql://relayguard:$(POSTGRES_PASSWORD)@postgres:5432/relayguard
-            - name: OPERATOR_TOKEN
-              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: operator-token } }
-            # Public site is read-only: replay / kill-switch actions return 403.
-            # Set to "false" to allow them for people holding OPERATOR_TOKEN.
+            # Public site is read-only and open: anyone can view the dashboard, DLQ and
+            # metrics (test data only), and every write (replay, kill switch, agent
+            # approve) returns 403 because of PUBLIC_DEMO. No OPERATOR_TOKEN is set,
+            # since in server.js it gates the read pages too.
+            # To allow operator actions instead: add OPERATOR_TOKEN from the
+            # relayguard-secrets key "operator-token" and set PUBLIC_DEMO to "false".
             - { name: PUBLIC_DEMO, value: "true" }
             - { name: REPLAY_DAILY_CAP, value: "20" }
             - { name: AGENT_PROMPT_VERSION, value: dlq-v2 }
