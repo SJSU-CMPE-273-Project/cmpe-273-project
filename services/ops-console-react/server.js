@@ -44,6 +44,10 @@ function tokenMatches(given) {
 }
 
 function authorized(req, res, next) {
+  // Public demo mode is intentionally anonymous for read-only pages and its
+  // fixed bounded smoke-test endpoint. Operator mutation routes are blocked
+  // separately by mutationsDisabledInPublicDemo().
+  if (publicDemo && (req.method === 'GET' || req.path === '/api/demo/run')) return next();
   if (!operatorToken) return next();
   const given = String(req.headers.authorization || '').replace(/^Bearer /i, '');
   if (!tokenMatches(given)) return res.status(401).json({ error: 'unauthorized' });
@@ -382,7 +386,10 @@ app.post('/api/agent/proposals/:id/approve', mutationsDisabledInPublicDemo, open
 });
 
 const dist = path.join(__dirname, 'dist');
-if (fs.existsSync(dist)) app.use(express.static(dist, { maxAge: '1h', index: 'index.html' }));
+if (fs.existsSync(dist)) {
+  app.use(express.static(dist, { maxAge: '1h', index: 'index.html' }));
+  app.get(['/console', '/console/'], (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+}
 
 app.use((_req, res) => res.status(404).json({ error: 'not found' }));
 app.use((error, _req, res, _next) => {

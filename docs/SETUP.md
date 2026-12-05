@@ -39,9 +39,37 @@ open http://localhost:8233  # Temporal UI, namespace "relayguard"
 ```
 
 ## Reset everything
+
+**Warning:** `make reset` deletes all Docker Compose volumes, including local
+PostgreSQL, Kafka, Iggy and Temporal data. Use it only when that data can be
+discarded.
+
 ```bash
 make reset                  # docker compose down -v (wipes all data)
 ```
+
+## Apply new PostgreSQL migrations to an existing volume
+
+Files mounted under `/docker-entrypoint-initdb.d` run automatically only when
+Postgres initializes a fresh, empty data volume. Restarting or rebuilding the
+container does **not** apply newly added init scripts. For an existing local volume,
+either run `make reset` (this wipes all local data) or manually apply both new
+migrations with `psql -f`, in order, preserving the existing data:
+
+```bash
+docker compose exec -T postgres psql -U relayguard -d relayguard \
+  -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/005_delivery_replay.sql
+docker compose exec -T postgres psql -U relayguard -d relayguard \
+  -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/006_ops_console.sql
+```
+
+The manual commands do not wipe the volume. Confirm the migration filenames exist
+in your checkout before running them. For a brand-new database volume,
+`docker compose up` applies the init scripts automatically in filename order.
+
+**PR handoff note:** reviewers and teammates upgrading an existing local database
+must apply both new migrations manually, or use `make reset` only if wiping local
+data is acceptable.
 
 ## Adding your service to compose
 Add a block like this to `docker-compose.yml` and open a PR:
@@ -64,7 +92,7 @@ Add a block like this to `docker-compose.yml` and open a PR:
 - **Iggy exits immediately:** check `docker compose logs iggy`; usually an old kernel or a seccomp restriction.
 - **Postgres host port already in use:** Compose publishes it on `localhost:5433` by default, leaving the usual local Postgres port 5432 free. Set `POSTGRES_HOST_PORT` in `.env` to choose another host port; containers still connect to `postgres:5432`.
 - **Other port already in use:** something else is on 3000/8233. Stop it, or change the left side of the port mapping.
-- **Schema changes not applied:** init SQL only runs on an empty volume, so run `make reset`.
+- **Schema changes not applied:** init SQL only runs on an empty volume. Apply new migration files with the commands above; `make reset` also works but deletes all Compose data.
 
 ## Public droplet demo
 
