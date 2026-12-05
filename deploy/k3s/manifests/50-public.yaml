@@ -36,7 +36,13 @@ spec:
           command: ["python", "/app/demo_trigger.py"]
           env:
             - { name: DEMO_TRIGGER_PORT, value: "8099" }
-            - { name: DEMO_TARGET, value: adapter }
+            # Full path (Iggy -> bridge -> Kafka -> worker -> provider), so a click
+            # shows up as real deliveries. Still fixed at 3 events + 30 s cooldown.
+            - { name: DEMO_TARGET, value: iggy }
+            - name: IGGY_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: iggy-password } }
+            - name: IGGY_CONNECTION_STRING
+              value: iggy://iggy:$(IGGY_PASSWORD)@iggy:8090
             - name: ORACLE_URL
               valueFrom: { configMapKeyRef: { name: relayguard-config, key: ORACLE_URL } }
             - name: ORACLE_ADMIN_TOKEN
