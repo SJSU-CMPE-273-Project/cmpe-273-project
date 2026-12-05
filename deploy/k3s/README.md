@@ -48,8 +48,22 @@ kubectl -n relayguard get pods
 
 After rebuilding an image, restart it, e.g. `kubectl -n relayguard rollout restart deploy/ops-console`.
 
+## Operator console (private)
+
+`ops-console-operator` (`manifests/60-operator.yaml`) is the same console with
+operator actions on: replay, kill switch, Ask the AI assistant, approve. It is not
+in the Ingress, so it has no public URL. From a laptop:
+
+```sh
+deploy/k3s/operator-console.sh      # then open http://localhost:3001
+```
+
+Sign in with the operator token. Read it on the server only, never paste it in chat:
+`sudo k3s kubectl -n relayguard get secret relayguard-secrets -o jsonpath='{.data.operator-token}' | base64 -d; echo`
+
 Secrets live only in the cluster (`relayguard-secrets`, random values created on
-first deploy). To enable the DLQ agent, add a Gemini key:
+first deploy). To enable the DLQ agent, add a Gemini key, then restart the
+operator console too (`rollout restart deploy/ops-console-operator`):
 
 ```sh
 kubectl -n relayguard patch secret relayguard-secrets --type merge \
