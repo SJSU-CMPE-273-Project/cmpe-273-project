@@ -17,7 +17,7 @@ The README has a one-page version; this page goes hop by hop.
 ## 1. The whole system
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph P["Producers"]
         direction TB
         J["Core banking (Java)"]
