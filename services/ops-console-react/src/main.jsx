@@ -201,7 +201,7 @@ function App() {
 
   const inFlight = (metrics.pending || 0) + (metrics.retrying || 0);
   const health = !loaded ? ['wait', 'Connecting…']
-    : dlq.length ? ['warn', `${dlq.length} message${dlq.length === 1 ? '' : 's'} need attention`]
+    : dlq.length ? ['warn', dlq.length === 1 ? '1 message needs attention' : `${dlq.length} messages need attention`]
     : metrics.retrying ? ['warn', 'Retrying some deliveries']
     : ['ok', 'All systems delivering'];
   const recent = [...deliveries].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
