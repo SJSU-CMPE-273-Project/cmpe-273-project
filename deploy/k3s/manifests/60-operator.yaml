@@ -1,0 +1,72 @@
+# Private operator console: same image as the public one, but with operator actions
+# on (replay, kill switch, Ask the AI assistant, approve). It is NOT in the Ingress, so
+# it has no public URL. Reach it from a laptop over SSH with deploy/k3s/operator-console.sh,
+# then sign in with the operator token. The public site stays read-only (PUBLIC_DEMO).
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-console-operator
+  namespace: relayguard
+spec:
+  selector: { app: ops-console-operator }
+  ports:
+    - { name: http, port: 3000 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-console-operator
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: ops-console-operator }
+  template:
+    metadata:
+      labels: { app: ops-console-operator }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: ops-console
+          image: relayguard/ops-console:main
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PORT, value: "3000" }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-password } }
+            - name: DATABASE_URL
+              value: postgresql://relayguard:$(POSTGRES_PASSWORD)@postgres:5432/relayguard
+            # Operator mode: writes allowed, and every request (reads too) needs the token.
+            - { name: PUBLIC_DEMO, value: "false" }
+            - name: OPERATOR_TOKEN
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: operator-token } }
+            - { name: REPLAY_DAILY_CAP, value: "20" }
+            - { name: AGENT_PROMPT_VERSION, value: dlq-v2 }
+            - { name: AGENT_PROVIDER, value: gemini }
+            - name: GEMINI_API_KEY
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: gemini-api-key, optional: true } }
+            - { name: AGENT_DAILY_TOKEN_BUDGET, value: "100000" }
+            - name: ORACLE_URL
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: ORACLE_URL } }
+            - { name: DEMO_TRIGGER_URL, value: "http://demo-trigger:8099" }
+          ports:
+            - { name: http, containerPort: 3000 }
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 30m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
