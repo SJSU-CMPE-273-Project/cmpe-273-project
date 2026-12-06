@@ -61,6 +61,9 @@ deploy/k3s/operator-console.sh      # then open http://localhost:3001
 Step-by-step demo script (checklist, what to click and say, fallbacks, Q&A):
 [docs/demo/run-sheet.md](../../docs/demo/run-sheet.md).
 
+To show the internals during Q&A (read-only, nothing secret printed), from a second terminal:
+`deploy/k3s/show.sh oracle | kafka | toxiproxy | pods | all`.
+
 Sign in with the operator token. Read it on the server only, never paste it in chat:
 `sudo k3s kubectl -n relayguard get secret relayguard-secrets -o jsonpath='{.data.operator-token}' | base64 -d; echo`
 
