@@ -257,8 +257,8 @@ function App() {
         <p>{fullPath
           ? 'They travel the full path (queue → worker → provider). Watch the pulses and the Delivered count.'
           : 'They go straight to the SMS provider to check it is up (the counts below stay the same).'} Then it rests for 30 seconds. Nothing here can change or delete data.</p>
-        {fullPath && <p className="hint">The test always sends the same 3 messages. The first run delivers them; after that RelayGuard recognises them and refuses to send them again. Watch “Blocked at the door” go up. That is the duplicate protection.</p>}
-        {demoStatus.last_result && <small className="last">Last test: {demoStatus.last_error || `${demoStatus.last_result.acked || demoStatus.last_result.accepted || 0} of ${demoStatus.last_result.events} accepted`}</small>}
+        {fullPath && <p className="hint">Each click sends 3 new messages, then sends the same 3 again, like an app retrying. Watch “Delivered” go up by 3 while the repeats are refused and “Blocked at the door” goes up by 3. That is the duplicate protection.</p>}
+        {demoStatus.last_result && <small className="last">Last test: {demoStatus.last_error || `${demoStatus.last_result.acked || demoStatus.last_result.accepted || 0} of ${demoStatus.last_result.events} accepted${demoStatus.last_result.repeated ? `, ${demoStatus.last_result.repeated} repeats sent` : ''}`}</small>}
       </div>
       <div className="try-actions">
         <button className="cta" disabled={demoStatus.active || demoStatus.cooldown_seconds > 0} onClick={runDemo}>
