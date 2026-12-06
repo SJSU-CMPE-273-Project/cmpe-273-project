@@ -114,6 +114,8 @@ function App() {
   const [publicDemo, setPublicDemo] = useState(false);
   const [operatorTokenRequired, setOperatorTokenRequired] = useState(false);
   const [token, setToken] = useState('');
+  const [connected, setConnected] = useState(false);   // the server accepted the token
+  const [operator, setOperator] = useState(localStorage.getItem('relayguard_operator') || 'operator');
   const [demoStatus, setDemoStatus] = useState({ active: false, cooldown_seconds: 0 });
   const [showAll, setShowAll] = useState(false);
   const [fresh, setFresh] = useState([]);
@@ -151,7 +153,15 @@ function App() {
       ]);
       setMetrics(m); setDlq(d.items); setDeliveries(t.items); setControls(c); setProposals(p.items); setUsage(u);
       setDemoStatus(demo); trackFresh(t.items); setLoaded(true);
-    } catch (error) { setNotice(error.message); }
+      if (config.operatorTokenRequired) setConnected(true);
+    } catch (error) {
+      if (error.message === 'unauthorized') {
+        // Stop retrying with a token the server refused, and show the form again.
+        setToken(''); setConnected(false);
+        return setNotice('That token was not accepted. Copy it again and paste it in Operator token.');
+      }
+      setNotice(error.message);
+    }
   }
 
   useEffect(() => {
@@ -217,16 +227,22 @@ function App() {
       </div>
       <div className="operator">
         <span className={`health ${health[0]}`}><i />{health[1]}</span>
-        {!publicDemo && <label>Operator <input defaultValue={localStorage.getItem('relayguard_operator') || 'operator'} onChange={e => localStorage.setItem('relayguard_operator', e.target.value)} /></label>}
-        {operatorTokenRequired && <form onSubmit={event => {
-          event.preventDefault();
-          setToken(new FormData(event.currentTarget).get('token'));
-          event.currentTarget.reset();
-          setNotice('');
-        }}>
-          <input name="token" type="password" required aria-label="Operator token" placeholder="Operator token" />
-          <button className="primary" type="submit">Connect</button>
-        </form>}
+        {operatorTokenRequired && connected && token
+          ? <span className="signed-in"><i>✓</i>Connected as <b>{operator}</b>
+              {/* The token lives only in this page, so a reload signs out. */}
+              <button type="button" className="link" onClick={() => window.location.reload()}>Sign out</button></span>
+          : <>
+            {!publicDemo && <label>Operator <input value={operator} onChange={e => { setOperator(e.target.value); localStorage.setItem('relayguard_operator', e.target.value); }} /></label>}
+            {operatorTokenRequired && <form onSubmit={event => {
+              event.preventDefault();
+              setToken(new FormData(event.currentTarget).get('token'));
+              event.currentTarget.reset();
+              setNotice('');
+            }}>
+              <input name="token" type="password" required aria-label="Operator token" placeholder="Operator token" />
+              <button className="primary" type="submit">Connect</button>
+            </form>}
+          </>}
       </div>
     </header>
 
