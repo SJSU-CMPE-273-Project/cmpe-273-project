@@ -1,0 +1,29 @@
+== T3: replay last 1000 events, end to end (worker dedup)
+date: 2026-12-03T23:02:15Z   commit: b1195fd
+params: target=iggy rate=100/s
+
+[15:02:17] sending 1000 events
+{"event": "run.start", "target": "iggy", "run_tag": "9364fb", "events": 1000, "seconds": 10.0, "phases": ["10s@100"]}
+[15:03:13] all events accounted for after 43s
+[15:03:13] replaying the last 1000, same event_ids
+provider calls: {"delivered": 1000}
+
+RelayGuard oracle report   run 7d8a2e5f   started 2026-12-03T23:02:17Z
+
+CHECK                RESULT  DETAIL
+-------------------- ------- --------------------------------------------------
+no loss              PASS    1000 expected: 1000 delivered, 0 missing
+no duplicates        PASS    1000 unique events, 0 delivered more than once
+per-account order    PASS    1000 deliveries across 50 accounts, 0 out of order
+latency              FAIL    p50 30426 ms, p99 46602 ms (target 2000 ms)
+no late delivery     PASS    410 deliveries with a TTL, 0 arrived after expiry
+
+OVERALL: FAIL
+
+provider calls: 1000 total (sms_primary 1000)
+  delivered 1000
+idempotency honoured: True
+ledger: connected (78 expired/dead-lettered)
+
+graded on every check except: latency (reported above, not graded)
+T3: PASS

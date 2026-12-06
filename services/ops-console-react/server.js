@@ -74,7 +74,7 @@ function mutationsDisabledInPublicDemo(_req, res, next) {
 }
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
-app.get('/api/config', (_req, res) => res.json({ publicDemo }));
+app.get('/api/config', (_req, res) => res.json({ publicDemo, operatorTokenRequired: Boolean(operatorToken) }));
 
 app.get('/api/results', authorized, async (_req, res) => {
   if (!oracleUrl) return res.status(503).type('text').send('Oracle results are not configured.');
@@ -150,10 +150,16 @@ app.get('/api/dlq', authorized, async (_req, res, next) => {
       SELECT d.event_id::text, d.account_id, d.sequence, d.priority, d.state,
              d.attempts, d.expires_at, d.updated_at, dl.reason,
              dl.dead_lettered_at, dl.replayed_at, dl.replayed_by,
-             rr.status AS replay_status, rr.reason AS replay_reason, rr.workflow_id AS replay_workflow_id
+             rr.status AS replay_status, rr.reason AS replay_reason, rr.workflow_id AS replay_workflow_id,
+             usage.agent_evaluations, usage.agent_cost_usd, usage.agent_usage_uncertain
       FROM dead_letters dl
       JOIN deliveries d ON d.event_id=dl.event_id
       LEFT JOIN replay_requests rr ON rr.event_id=dl.event_id
+      CROSS JOIN LATERAL (
+        SELECT count(*) AS agent_evaluations, COALESCE(sum(cost_usd), 0) AS agent_cost_usd,
+               COALESCE(bool_or(usage_uncertain), false) AS agent_usage_uncertain
+        FROM agent_proposals WHERE event_id=dl.event_id
+      ) usage
       WHERE dl.discarded_at IS NULL
       ORDER BY dl.dead_lettered_at DESC LIMIT 500`);
     const rows = await Promise.all(result.rows.map(async row => {
@@ -307,10 +313,13 @@ app.get('/api/agent/proposals', authorized, async (_req, res, next) => {
 
 app.get('/api/agent/usage', authorized, async (_req, res, next) => {
   try {
-    const result = await pool.query(`SELECT day, input_tokens, output_tokens, budget_tokens, cost_usd
-      FROM agent_daily_usage WHERE day=(now() AT TIME ZONE 'UTC')::date`);
-    res.json({ day: new Date().toISOString().slice(0, 10), input_tokens: 0, output_tokens: 0,
-      budget_tokens: 0, cost_usd: 0, ...result.rows[0], daily_budget: agentConfig.budget,
+    const result = await pool.query(`SELECT today.day::text AS day,
+        COALESCE(u.input_tokens, 0) AS input_tokens, COALESCE(u.output_tokens, 0) AS output_tokens,
+        COALESCE(u.budget_tokens, 0) AS budget_tokens, COALESCE(u.cost_usd, 0) AS cost_usd,
+        COALESCE(u.reserved_usd, 0) AS reserved_usd
+      FROM (SELECT (statement_timestamp() AT TIME ZONE 'UTC')::date AS day) today
+      LEFT JOIN agent_daily_usage u USING (day)`);
+    res.json({ ...result.rows[0], daily_budget: agentConfig.budget, daily_usd_budget: agentConfig.usdBudget,
       priced: agentConfig.inputRate > 0 || agentConfig.outputRate > 0 });
   } catch (error) { next(error); }
 });
@@ -318,24 +327,33 @@ app.get('/api/agent/usage', authorized, async (_req, res, next) => {
 app.post('/api/agent/evaluate/:eventId', mutationsDisabledInPublicDemo, openModeWritesLocalOnly, authorized, async (req, res, next) => {
   const eventId = req.params.eventId;
   try {
-    const dlq = await pool.query(`
-      SELECT d.event_id::text, d.priority, d.expires_at, dl.reason,
-             d.attempts, d.updated_at
+    // Read the item's triage context in one snapshot. The model receives only agent.summary().
+    const context = await pool.query(`
+      SELECT d.priority, d.expires_at, dl.reason, history.attempts
       FROM dead_letters dl JOIN deliveries d ON d.event_id=dl.event_id
-      WHERE dl.event_id=$1`, [eventId]);
-    if (!dlq.rows[0]) return res.status(404).json({ error: 'dead-letter item not found' });
-
-    const attempts = await pool.query(`SELECT provider, error, at FROM delivery_attempts
-      WHERE event_id=$1 ORDER BY attempt DESC LIMIT 20`, [eventId]);
-    const proposal = await agent.evaluate(dlq.rows[0], attempts.rows.reverse(), agentConfig, agent.accounting(pool));
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(json_agg(recent ORDER BY attempt), '[]'::json) AS attempts
+        FROM (SELECT provider, error, at, attempt FROM delivery_attempts
+              WHERE event_id=dl.event_id ORDER BY attempt DESC LIMIT 20) recent
+      ) history
+      WHERE dl.event_id=$1 AND dl.replayed_at IS NULL AND dl.discarded_at IS NULL
+        AND d.state='dead_lettered' AND NOT EXISTS (SELECT 1 FROM replay_requests WHERE event_id=dl.event_id)`, [eventId]);
+    const row = context.rows[0];
+    if (!row) return res.status(404).json({ error: 'open dead-letter item not found' });
+    const proposal = await agent.evaluate(row, row.attempts, agentConfig, agent.accounting(pool));
     const result = await pool.query(`
-      INSERT INTO agent_proposals (event_id, action, rationale, risk, prompt_version, model,
-        input_tokens, output_tokens, source, cost_usd, usage_uncertain)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      WITH proposal AS (
+        INSERT INTO agent_proposals (event_id, action, rationale, risk, prompt_version, model,
+          input_tokens, output_tokens, source, cost_usd, usage_uncertain)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *
+      ), recorded AS (
+        INSERT INTO ops_audit (operator, action, target, result)
+        SELECT $12, 'agent_proposal_created', event_id::text, action FROM proposal
+      )
+      SELECT * FROM proposal`,
       [eventId, proposal.action, proposal.rationale, proposal.risk, proposal.prompt_version,
         proposal.model, proposal.input_tokens, proposal.output_tokens, proposal.source,
-        proposal.cost_usd, proposal.usage_uncertain || false]);
-    await audit(operatorName(req), 'agent_proposal_created', eventId, proposal.action);
+        proposal.cost_usd, proposal.usage_uncertain || false, operatorName(req)]);
     res.status(201).json(result.rows[0]);
   } catch (error) { next(error); }
 });

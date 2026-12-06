@@ -1,0 +1,27 @@
+== T4: message N fails 2x, then N+1 and N+2 must wait
+date: 2026-12-03T23:03:52Z   commit: b1195fd
+params: target=iggy
+
+[15:03:56] account lg-t46515-0001: rule set on N=f87b3fce-8964-4aaf-ad95-f53d0d442f1e
+[15:04:05] all events accounted for after 5s
+delivered order for lg-t46515-0001: 1 2 3 (want 1 2 3)
+
+RelayGuard oracle report   run 1a065933   started 2026-12-03T23:03:53Z
+
+CHECK                RESULT  DETAIL
+-------------------- ------- --------------------------------------------------
+no loss              PASS    3 expected: 3 delivered, 0 missing
+no duplicates        PASS    3 unique events, 0 delivered more than once
+per-account order    PASS    3 deliveries across 1 accounts, 0 out of order
+latency              FAIL    p50 4359 ms, p99 4371 ms (target 2000 ms)
+no late delivery     PASS    1 deliveries with a TTL, 0 arrived after expiry
+
+OVERALL: FAIL
+
+provider calls: 5 total (sms_primary 5)
+  delivered 3, failed by rule 2
+idempotency honoured: True
+ledger: connected (78 expired/dead-lettered)
+
+graded on every check except: latency (reported above, not graded)
+T4: PASS

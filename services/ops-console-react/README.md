@@ -31,7 +31,9 @@ Set `OPERATOR_TOKEN` to require Bearer authentication:
 OPERATOR_TOKEN=change-me docker compose up -d ops-console
 ```
 
-The UI sends `X-RelayGuard-Operator`; set a stable operator name in the console header.
+Enter the configured token in the console header. The browser keeps it in memory
+until the page reloads. Set a stable operator name for the `X-RelayGuard-Operator`
+audit header.
 To wipe data and initialize the schema from scratch, run `make reset` before the
 startup command (it deletes all Compose volumes).
 
@@ -91,12 +93,13 @@ No Docker socket, subprocess, or provider-send permission is given to the consol
 | GET | `/api/metrics` | Console metrics |
 | GET | `/api/deliveries?account=` | Delivery timeline |
 | GET | `/api/deliveries/:eventId` | Delivery plus attempts |
-| GET | `/api/dlq` | DLQ with attempt history |
+| GET | `/api/dlq` | DLQ with attempt history and cumulative recorded evaluation cost per item |
 | POST | `/api/dlq/:eventId/replay` | Create replay approval intent |
 | GET | `/api/controls` | Producer and guardrail settings |
 | PUT | `/api/controls/producers/:producer` | Kill switch / rate limit |
 | PUT | `/api/controls/guardrails/:key` | Guardrail setting |
 | GET | `/api/agent/proposals` | Existing proposals |
+| GET | `/api/agent/usage` | UTC daily usage, cost, reservations, and limits |
 | POST | `/api/agent/evaluate/:eventId` | Create masked proposal |
 | POST | `/api/agent/proposals/:id/approve` | Human approval |
 
@@ -114,17 +117,20 @@ reason/provider/code strings become `unknown`/`other`; no recovery is inferred
 from a free-text provider error. `poison_after_fix` is a fixture reason; real
 `poison` rows remain ambiguous to the model until recovery evidence is supplied.
 
-The model returns exactly `{action, rationale, risk}`. Invalid JSON, extra keys,
-invalid enums, empty/oversized rationale, refusal, truncation, missing usage, or
-an expired replay recommendation produce `escalate`. Model outages, missing
-credentials and budget exhaustion use the original rules (expired → discard;
-poison/rejection → replay conditional on a fix; otherwise escalate). Every
+The console uses a fixed read-only query for the open DLQ item and its recent
+attempts. The model returns exactly `{action, rationale, risk}`. Invalid JSON,
+extra keys, invalid enums, empty or oversized rationale, refusal, truncation,
+missing usage, tool calls, or an unsupported action produce `escalate`.
+A replay recommendation requires a confirmed-fix reason and an unexpired item.
+A discard recommendation requires expiry. Model outages, missing credentials,
+and budget exhaustion use the same action rules. Every
 proposal records prompt version, configured model, token counts, risk, source,
 estimated cost and whether usage is uncertain. Fallbacks never approve a replay.
 
 `GET /api/agent/usage` shows today's UTC input/output tokens, estimated cost,
-budget consumed/reserved and configured daily limit. The UI shows these totals
-and each proposal's provenance. A replay proposal's Approve button asks for human
+reserved dollars, and configured daily limits. The UI shows these totals,
+each proposal's cost and provenance, and cumulative recorded cost per DLQ item.
+A replay proposal's Approve button asks for human
 confirmation before making any change. The approval endpoint atomically marks the
 proposal approved, enqueues the replay with the proposal's original prompt version,
 and writes audit records. Cancelling confirmation leaves it undecided. Expiry and
@@ -141,6 +147,7 @@ The agent never calls approval, replay, or a delivery provider.
 | `GEMINI_API_KEY` | empty → rules fallback for Gemini |
 | `OPENAI_API_KEY` | used only when provider is `openai` |
 | `AGENT_DAILY_TOKEN_BUDGET` | `100000` |
+| `AGENT_DAILY_USD_BUDGET` | Unset. Set a nonnegative USD amount to enforce an additional estimated cost cap |
 | `AGENT_INPUT_USD_PER_MILLION` | `0` for Gemini free tier; `0.40` for OpenAI |
 | `AGENT_OUTPUT_USD_PER_MILLION` | `0` for Gemini free tier; `1.60` for OpenAI |
 
@@ -175,18 +182,22 @@ docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USE
 docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < infra/postgres/init/005_delivery_replay.sql
 docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < infra/postgres/init/007_replay_dispatch.sql
 docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < infra/postgres/init/008_dlq_discard.sql
+docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < infra/postgres/init/009_agent_economics.sql
 docker compose up -d --build delivery-worker ops-console
 ```
 
 The budget is shared by all console instances. Before any model call, PostgreSQL
 atomically reserves a conservative UTF-8 byte bound plus schema/framing allowance
 and the output cap (1,024 tokens for Gemini, including reasoning; 256 for OpenAI).
+The same reservation checks the configured USD cap against estimated spend plus
+in-flight reservations. All console instances should use the same limits and rates.
 Gemini uses `reasoning_effort=minimal`; truncated output still fails closed.
 Known usage settles to provider counts. Timeouts,
 errors, crashes and missing usage keep the reservation; timeout/error costs use
-a conservative bound. A crash before settlement can leave cost unrecorded but
-cannot release budget. Daily accounting is independent of proposal insertion,
-so an insert failure does not erase model spending. Requests never retry.
+a conservative bound. A crash before settlement leaves the full token and dollar
+amount reserved for that UTC day. Daily accounting is independent of proposal
+insertion, so spending can appear in daily usage before a proposal is recorded.
+The per-item total sums recorded proposals. Requests never retry.
 
 ## Evaluation and token economics
 
@@ -266,11 +277,11 @@ alone. Share only `model_error` and model names when requesting help.
   as before; a public deploy behind a proxy gets `403` until one of the two is set.
 - Approving a `discard` proposal sets `dead_letters.discarded_at`/`discarded_by` (migration
   008): the item leaves the DLQ list and any later replay is refused with `409`.
-- With both price variables at `0` (Gemini free tier) the console shows "free tier, no charge"
-  instead of a `$0` estimate.
 - Parameterized SQL, a 32 KB JSON limit, and a non-root, read-only container.
-- PII exclusion and closed vocabularies before the model boundary (OWASP LLM02).
-- Untrusted-data system instructions and strict response validation (LLM01/LLM05).
-- No model tools or execution permissions; human approval and replay guards (LLM06).
-- Bounded inputs, output cap, daily reservations and timeout (LLM10).
+- PII exclusion and closed vocabularies before the model boundary (OWASP LLM01 and LLM02).
+- Strict response validation, application-side action checks, and plain-text rationale (LLM10).
+- Fixed read-only context, human approval, and replay guards (LLM03).
+- Bounded inputs, output cap, daily reservations, and timeout (LLM06).
 - Model errors log no prompts, responses, credentials or provider error bodies.
+
+Risk IDs follow the [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/).

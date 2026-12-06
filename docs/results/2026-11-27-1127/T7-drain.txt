@@ -1,0 +1,133 @@
+[11:34:07] +1s no-loss=ERROR kafka-lag=0
+[11:34:23] +16s no-loss=ERROR kafka-lag=0
+[11:34:39] +32s no-loss=ERROR kafka-lag=0
+[11:34:54] +48s no-loss=ERROR kafka-lag=0
+[11:35:10] +63s no-loss=ERROR kafka-lag=0
+[11:35:25] +79s no-loss=ERROR kafka-lag=0
+[11:35:41] +95s no-loss=ERROR kafka-lag=0
+[11:35:57] +110s no-loss=ERROR kafka-lag=0
+[11:36:12] +126s no-loss=ERROR kafka-lag=0
+[11:36:28] +141s no-loss=ERROR kafka-lag=0
+[11:36:43] +157s no-loss=ERROR kafka-lag=0
+[11:36:59] +173s no-loss=ERROR kafka-lag=0
+[11:37:15] +188s no-loss=ERROR kafka-lag=0
+[11:37:30] +204s no-loss=ERROR kafka-lag=0
+[11:37:46] +219s no-loss=ERROR kafka-lag=0
+[11:38:01] +235s no-loss=ERROR kafka-lag=0
+[11:38:17] +250s no-loss=ERROR kafka-lag=0
+[11:38:33] +266s no-loss=ERROR kafka-lag=0
+[11:38:48] +282s no-loss=ERROR kafka-lag=0
+[11:39:04] +297s no-loss=ERROR kafka-lag=0
+[11:39:20] +313s no-loss=ERROR kafka-lag=0
+[11:39:36] +329s no-loss=ERROR kafka-lag=0
+[11:39:52] +345s no-loss=ERROR kafka-lag=0
+[11:40:08] +361s no-loss=ERROR kafka-lag=0
+[11:40:23] +377s no-loss=ERROR kafka-lag=0
+[11:40:39] +393s no-loss=ERROR kafka-lag=0
+[11:40:55] +408s no-loss=ERROR kafka-lag=0
+[11:41:10] +424s no-loss=ERROR kafka-lag=0
+[11:41:26] +439s no-loss=ERROR kafka-lag=0
+[11:41:42] +455s no-loss=ERROR kafka-lag=0
+[11:41:58] +472s no-loss=ERROR kafka-lag=0
+[11:42:14] +487s no-loss=ERROR kafka-lag=0
+[11:42:29] +503s no-loss=ERROR kafka-lag=0
+[11:42:45] +518s no-loss=ERROR kafka-lag=0
+[11:43:00] +534s no-loss=ERROR kafka-lag=0
+[11:43:16] +549s no-loss=ERROR kafka-lag=0
+[11:43:32] +566s no-loss=ERROR kafka-lag=0
+[11:43:49] +582s no-loss=ERROR kafka-lag=0
+[11:44:04] +598s no-loss=ERROR kafka-lag=0
+[11:44:19] +613s no-loss=ERROR kafka-lag=0
+[11:44:35] +628s no-loss=ERROR kafka-lag=0
+[11:44:51] +644s no-loss=ERROR kafka-lag=0
+[11:45:07] +660s no-loss=ERROR kafka-lag=0
+[11:45:23] +676s no-loss=ERROR kafka-lag=0
+[11:45:38] +692s no-loss=ERROR kafka-lag=0
+[11:45:54] +707s no-loss=ERROR kafka-lag=0
+[11:46:10] +723s no-loss=ERROR kafka-lag=0
+[11:46:25] +738s no-loss=ERROR kafka-lag=0
+[11:46:41] +754s no-loss=ERROR kafka-lag=0
+[11:46:56] +770s no-loss=ERROR kafka-lag=0
+[11:47:12] +785s no-loss=ERROR kafka-lag=0
+[11:47:27] +801s no-loss=ERROR kafka-lag=0
+[11:47:43] +816s no-loss=ERROR kafka-lag=0
+[11:47:59] +832s no-loss=ERROR kafka-lag=0
+[11:48:14] +848s no-loss=ERROR kafka-lag=0
+[11:48:30] +863s no-loss=ERROR kafka-lag=0
+[11:48:45] +879s no-loss=ERROR kafka-lag=0
+[11:49:00] +894s no-loss=ERROR kafka-lag=0
+[11:49:16] +909s no-loss=ERROR kafka-lag=0
+[11:49:33] +926s no-loss=ERROR kafka-lag=0
+[11:49:48] +941s no-loss=ERROR kafka-lag=0
+[11:50:03] +957s no-loss=ERROR kafka-lag=0
+[11:50:19] +972s no-loss=ERROR kafka-lag=0
+[11:50:34] +988s no-loss=ERROR kafka-lag=0
+[11:50:50] +1003s no-loss=ERROR kafka-lag=0
+[11:51:05] +1018s no-loss=ERROR kafka-lag=0
+[11:51:20] +1034s no-loss=ERROR kafka-lag=0
+[11:51:36] +1049s no-loss=ERROR kafka-lag=0
+[11:51:51] +1064s no-loss=ERROR kafka-lag=0
+[11:52:06] +1080s no-loss=ERROR kafka-lag=0
+[11:52:22] +1095s no-loss=ERROR kafka-lag=0
+[11:52:37] +1111s no-loss=ERROR kafka-lag=0
+[11:52:53] +1126s no-loss=ERROR kafka-lag=0
+[11:53:08] +1141s no-loss=ERROR kafka-lag=0
+[11:53:23] +1157s no-loss=ERROR kafka-lag=0
+[11:53:39] +1172s no-loss=ERROR kafka-lag=0
+[11:53:54] +1188s no-loss=ERROR kafka-lag=0
+[11:54:09] +1203s no-loss=ERROR kafka-lag=0
+[11:54:25] +1218s no-loss=ERROR kafka-lag=0
+[11:54:40] +1234s no-loss=ERROR kafka-lag=0
+[11:54:56] +1249s no-loss=ERROR kafka-lag=0
+[11:55:11] +1264s no-loss=ERROR kafka-lag=0
+[11:55:26] +1280s no-loss=ERROR kafka-lag=0
+[11:55:42] +1295s no-loss=ERROR kafka-lag=0
+[11:55:57] +1311s no-loss=ERROR kafka-lag=0
+[11:56:13] +1326s no-loss=ERROR kafka-lag=0
+[11:56:28] +1341s no-loss=ERROR kafka-lag=0
+[11:56:43] +1357s no-loss=ERROR kafka-lag=0
+[11:56:59] +1372s no-loss=ERROR kafka-lag=0
+[11:57:14] +1388s no-loss=ERROR kafka-lag=0
+[11:57:30] +1403s no-loss=ERROR kafka-lag=0
+[11:57:45] +1418s no-loss=ERROR kafka-lag=0
+[11:58:00] +1434s no-loss=ERROR kafka-lag=0
+[11:58:16] +1449s no-loss=ERROR kafka-lag=0
+[11:58:31] +1464s no-loss=ERROR kafka-lag=0
+[11:58:46] +1480s no-loss=ERROR kafka-lag=0
+[11:59:02] +1495s no-loss=ERROR kafka-lag=0
+[11:59:17] +1511s no-loss=ERROR kafka-lag=0
+[11:59:33] +1526s no-loss=ERROR kafka-lag=0
+[11:59:48] +1541s no-loss=ERROR kafka-lag=0
+[12:00:03] +1557s no-loss=ERROR kafka-lag=0
+[12:00:19] +1572s no-loss=ERROR kafka-lag=0
+[12:00:34] +1587s no-loss=ERROR kafka-lag=0
+[12:00:49] +1603s no-loss=ERROR kafka-lag=0
+[12:01:05] +1618s no-loss=ERROR kafka-lag=0
+[12:01:20] +1634s no-loss=ERROR kafka-lag=0
+[12:01:36] +1649s no-loss=ERROR kafka-lag=0
+[12:01:51] +1664s no-loss=ERROR kafka-lag=0
+[12:02:06] +1680s no-loss=ERROR kafka-lag=0
+[12:02:22] +1695s no-loss=ERROR kafka-lag=0
+[12:02:37] +1710s no-loss=ERROR kafka-lag=0
+[12:02:52] +1726s no-loss=ERROR kafka-lag=0
+[12:03:08] +1741s no-loss=ERROR kafka-lag=0
+[12:03:23] +1756s no-loss=ERROR kafka-lag=0
+[12:03:38] +1772s no-loss=ERROR kafka-lag=0
+[12:03:54] +1787s no-loss=ERROR kafka-lag=0
+[12:04:09] +1803s no-loss=ERROR kafka-lag=0
+RelayGuard oracle report   run 51bd6968   started 2026-11-27T19:27:45Z
+
+CHECK                RESULT  DETAIL
+-------------------- ------- --------------------------------------------------
+no loss              FAIL    25200 expected: 10341 delivered, 2774 expired, 12085 missing
+no duplicates        PASS    10341 unique events, 0 delivered more than once
+per-account order    PASS    10341 deliveries across 26 accounts, 0 out of order
+latency              FAIL    p50 605633 ms, p99 1089747 ms (target 2000 ms)
+no late delivery     PASS    2513 deliveries with a TTL, 0 arrived after expiry
+
+OVERALL: FAIL
+
+provider calls: 10343 total (sms_primary 10343)
+  delivered 10341, idempotent replay 2
+idempotency honoured: True
+ledger: connected (2775 expired/dead-lettered)
