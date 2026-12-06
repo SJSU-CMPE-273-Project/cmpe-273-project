@@ -27,7 +27,7 @@ Live at **https://relayguard.duckdns.org** (ops console). Traces: **/jaeger**.
   (dashboard, DLQ, metrics; test data only). `PUBLIC_DEMO=true` makes it read-only:
   replay, kill switch and agent approval return 403. The "Run demo" trigger stays
   available because it is bounded (3 events, then a cooldown).
-- **Observability:** adapters and oracle export OTLP/HTTP to `jaeger:4318`.
+- **Observability:** ingest-bridge, delivery workers, adapters and oracle export OTLP/HTTP to `jaeger:4318`.
 
 Manifests mirror `docker-compose.yml` (same service names, ports, scripts), so the
 code needs no changes. Repo files are loaded into ConfigMaps by `deploy.sh`:
