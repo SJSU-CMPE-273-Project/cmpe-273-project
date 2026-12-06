@@ -1,0 +1,268 @@
+# Stateful backbone: Postgres, Kafka, Iggy, Temporal.
+# Each is a StatefulSet with its own PersistentVolumeClaim (k3s local-path
+# storage), so pod restarts keep their data. Stateless services live in other
+# files and use only ephemeral storage.
+#
+# enableServiceLinks is off everywhere: otherwise Kubernetes injects variables
+# such as KAFKA_PORT=tcp://..., which the Kafka image would treat as broker config.
+
+# ------------------------------------------------------------------ Postgres
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: relayguard
+spec:
+  clusterIP: None
+  selector: { app: postgres }
+  ports:
+    - { name: pg, port: 5432 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: relayguard
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: POSTGRES_USER } }
+            - name: POSTGRES_DB
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: POSTGRES_DB } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-password } }
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - { name: pg, containerPort: 5432 }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            # infra/postgres/init/*.sql, run once on an empty data directory
+            # (001 ... 009_agent_economics.sql).
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+          readinessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+      volumes:
+        - name: init
+          configMap: { name: postgres-init }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 5Gi } }
+---
+# ------------------------------------------------------- Kafka (KRaft, 1 node)
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: relayguard
+spec:
+  clusterIP: None
+  selector: { app: kafka }
+  ports:
+    - { name: internal, port: 9092 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+  namespace: relayguard
+spec:
+  serviceName: kafka
+  replicas: 1
+  selector:
+    matchLabels: { app: kafka }
+  template:
+    metadata:
+      labels: { app: kafka }
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 1000            # image runs as appuser (1000); let it write the PVC
+      containers:
+        - name: kafka
+          image: apache/kafka:3.9.1
+          env:
+            - { name: KAFKA_NODE_ID, value: "1" }
+            - { name: KAFKA_PROCESS_ROLES, value: "broker,controller" }
+            - { name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:9093" }
+            - { name: KAFKA_LISTENERS, value: "INTERNAL://:9092,CONTROLLER://:9093" }
+            - { name: KAFKA_ADVERTISED_LISTENERS, value: "INTERNAL://kafka:9092" }
+            - { name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT" }
+            - { name: KAFKA_INTER_BROKER_LISTENER_NAME, value: "INTERNAL" }
+            - { name: KAFKA_CONTROLLER_LISTENER_NAMES, value: "CONTROLLER" }
+            - { name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1" }
+            - { name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR, value: "1" }
+            - { name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "1" }
+            - { name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "false" }
+            - { name: KAFKA_LOG_DIRS, value: "/var/lib/kafka/data/logs" }
+            - { name: KAFKA_HEAP_OPTS, value: "-Xms512m -Xmx512m" }
+          ports:
+            - { name: internal, containerPort: 9092 }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/kafka/data }
+          readinessProbe:
+            tcpSocket: { port: 9092 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: 9092 }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 200m, memory: 768Mi }
+            limits: { memory: 1280Mi }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 5Gi } }
+---
+# -------------------------------------------------------------- Apache Iggy
+apiVersion: v1
+kind: Service
+metadata:
+  name: iggy
+  namespace: relayguard
+spec:
+  clusterIP: None
+  selector: { app: iggy }
+  ports:
+    - { name: tcp, port: 8090 }
+    - { name: http, port: 3000 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: iggy
+  namespace: relayguard
+spec:
+  serviceName: iggy
+  replicas: 1
+  selector:
+    matchLabels: { app: iggy }
+  template:
+    metadata:
+      labels: { app: iggy }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: iggy
+          image: apache/iggy:0.9.0
+          env:
+            - name: IGGY_ROOT_USERNAME
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: IGGY_ROOT_USERNAME } }
+            - name: IGGY_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: iggy-password } }
+            - { name: IGGY_SHARDING_CPU_ALLOCATION, value: "all" }
+            - { name: IGGY_SHARDING_PIN_CORES, value: "false" }
+            - { name: IGGY_TCP_ADDRESS, value: "0.0.0.0:8090" }
+            - { name: IGGY_HTTP_ADDRESS, value: "0.0.0.0:3000" }
+            - { name: IGGY_NODE_ADVERTISED_ADDRESS, value: "iggy" }
+            - { name: IGGY_QUIC_ENABLED, value: "false" }
+            - { name: IGGY_WEBSOCKET_ENABLED, value: "false" }
+          ports:
+            - { name: tcp, containerPort: 8090 }
+            - { name: http, containerPort: 3000 }
+          # Iggy uses io_uring (same settings as docker-compose: SYS_NICE, no seccomp).
+          securityContext:
+            capabilities: { add: ["SYS_NICE"] }
+            seccompProfile: { type: Unconfined }
+          volumeMounts:
+            - { name: data, mountPath: /app/local_data }
+          readinessProbe:
+            tcpSocket: { port: 8090 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 3Gi } }
+---
+# ------------------------------------------------------- Temporal (dev server)
+# Workflow history is a SQLite file on the PVC, so killing a worker (T2)
+# resumes from history and a Temporal restart keeps workflows.
+apiVersion: v1
+kind: Service
+metadata:
+  name: temporal
+  namespace: relayguard
+spec:
+  clusterIP: None
+  selector: { app: temporal }
+  ports:
+    - { name: grpc, port: 7233 }
+    - { name: ui, port: 8233 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: temporal
+  namespace: relayguard
+spec:
+  serviceName: temporal
+  replicas: 1
+  selector:
+    matchLabels: { app: temporal }
+  template:
+    metadata:
+      labels: { app: temporal }
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        # New volumes start owned by root; let the non-root server write SQLite.
+        - name: chown-data
+          image: temporalio/temporal:1.10.1
+          securityContext: { runAsUser: 0 }
+          command: ["chown", "-R", "temporal:temporal", "/data"]
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      containers:
+        - name: temporal
+          image: temporalio/temporal:1.10.1
+          args:
+            - server
+            - start-dev
+            - --ip=0.0.0.0
+            - --namespace=relayguard
+            - --db-filename=/data/temporal.db
+          ports:
+            - { name: grpc, containerPort: 7233 }
+            - { name: ui, containerPort: 8233 }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+          readinessProbe:
+            tcpSocket: { port: 7233 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 2Gi } }

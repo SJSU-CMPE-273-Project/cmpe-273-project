@@ -163,7 +163,7 @@ export default function RelayLine({ deliveredEvents, dlqCount, rejectCount, live
 
       {/* dead-letter tray */}
       <g className={`tray ${dlqCount ? 'has' : ''}`} transform="translate(470 222)">
-        <rect x="-58" y="-14" width="116" height="28" rx="14" />
+        <rect x={dlqCount ? -84 : -74} y="-14" width={dlqCount ? 168 : 148} height="28" rx="14" />
         <text y="5">{dlqCount ? `${dlqCount} waiting for a human` : 'Needs-attention tray'}</text>
       </g>
     </svg>

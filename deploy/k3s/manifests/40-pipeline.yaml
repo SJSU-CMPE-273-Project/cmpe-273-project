@@ -1,0 +1,142 @@
+# Message path (stateless): Iggy -> ingest bridge -> Kafka -> delivery workers
+# (Temporal workflows) -> toxiproxy -> adapters. Plus Jaeger for traces.
+
+# ------------------------------------------------------------ Ingest bridge
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingest-bridge
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: ingest-bridge }
+  template:
+    metadata:
+      labels: { app: ingest-bridge }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: ingest-bridge
+          image: relayguard/ingest-bridge:main
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-password } }
+            - name: DATABASE_URL
+              value: postgresql://relayguard:$(POSTGRES_PASSWORD)@postgres:5432/relayguard
+            - { name: IGGY_TCP_ADDRESS, value: "iggy:8090" }
+            - name: IGGY_ROOT_USERNAME
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: IGGY_ROOT_USERNAME } }
+            - name: IGGY_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: iggy-password } }
+            - name: KAFKA_BROKERS
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: KAFKA_BROKERS } }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true          # distroless :nonroot (uid 65532)
+            capabilities: { drop: ["ALL"] }
+---
+# ---------------------------------------------------------- Delivery worker
+# Two replicas share the Kafka consumer group, so partitions are split between
+# them (load balancing); if one dies, Kafka rebalances and Temporal resumes its
+# workflows on the other. The worker README states multiple replicas are safe.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: delivery-worker
+  namespace: relayguard
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: delivery-worker }
+  template:
+    metadata:
+      labels: { app: delivery-worker }
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: delivery-worker
+          image: relayguard/delivery-worker:main
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TEMPORAL_ADDRESS
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: TEMPORAL_ADDRESS } }
+            - name: TEMPORAL_NAMESPACE
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: TEMPORAL_NAMESPACE } }
+            - name: KAFKA_BROKERS
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: KAFKA_BROKERS } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-password } }
+            - name: DATABASE_URL
+              value: postgresql://relayguard:$(POSTGRES_PASSWORD)@postgres:5432/relayguard
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: delivery-worker
+  namespace: relayguard
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: delivery-worker }
+---
+# ------------------------------------------------------------------ Jaeger
+# OTLP in on 4318 (HTTP) / 4317 (gRPC). UI is served under /jaeger so the
+# ingress can publish it next to the ops console. Traces are in memory only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger
+  namespace: relayguard
+spec:
+  selector: { app: jaeger }
+  ports:
+    - { name: otlp-http, port: 4318 }
+    - { name: otlp-grpc, port: 4317 }
+    - { name: ui, port: 16686 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: jaeger }
+  template:
+    metadata:
+      labels: { app: jaeger }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: jaeger
+          image: jaegertracing/all-in-one:1.62.0
+          env:
+            - { name: COLLECTOR_OTLP_ENABLED, value: "true" }
+            - { name: QUERY_BASE_PATH, value: "/jaeger" }
+            - { name: MEMORY_MAX_TRACES, value: "20000" }
+          ports:
+            - { name: otlp-http, containerPort: 4318 }
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: ui, containerPort: 16686 }
+          readinessProbe:
+            httpGet: { path: /jaeger, port: 16686 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
