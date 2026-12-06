@@ -42,10 +42,10 @@ per second, 30-second cooldown), and open the Oracle report. The local Compose d
 targets the adapter path; k3s config targets Iggy and therefore requires the Lane 2
 worker. The adapter-only mode does not prove worker delivery or Kafka balancing.
 
-On a droplet, use the k3s path in [deploy/k3s/README.md](../../deploy/k3s/README.md)
-or the Caddy fallback by setting `DOMAIN` and running Compose with
-`docker-compose.droplet.yml`. The Caddy config obtains HTTPS certificates
-automatically. Do not expose app or broker ports in the droplet firewall.
+The live deployment (https://relayguard.duckdns.org, AWS EC2 with k3s) runs two
+public replicas with `PUBLIC_DEMO=true` and one private operator copy with
+`PUBLIC_DEMO=false` and `OPERATOR_TOKEN`; see [deploy/k3s/README.md](../../deploy/k3s/README.md).
+Do not expose app or broker ports in the server firewall.
 
 ## Replay contract
 

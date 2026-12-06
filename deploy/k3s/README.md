@@ -58,6 +58,9 @@ in the Ingress, so it has no public URL. From a laptop:
 deploy/k3s/operator-console.sh      # then open http://localhost:3001
 ```
 
+Step-by-step demo script (checklist, what to click and say, fallbacks, Q&A):
+[docs/demo/run-sheet.md](../../docs/demo/run-sheet.md).
+
 Sign in with the operator token. Read it on the server only, never paste it in chat:
 `sudo k3s kubectl -n relayguard get secret relayguard-secrets -o jsonpath='{.data.operator-token}' | base64 -d; echo`
 
