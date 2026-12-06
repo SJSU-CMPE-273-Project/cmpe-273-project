@@ -17,9 +17,9 @@ a { color: var(--teal); text-decoration: none; } a:hover { text-decoration: unde
 .eyebrow { margin: 0 0 4px; color: var(--teal); text-transform: uppercase; font-size: 11px; letter-spacing: .12em; font-weight: 600; }
 
 /* ---------------------------------------------------------------- top bar */
-.topbar { position: sticky; top: 0; z-index: 5; height: 68px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between;
+.topbar { position: sticky; top: 0; z-index: 5; height: 68px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
   background: #07131fcc; backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand b { display: block; font-size: 18px; letter-spacing: -.01em; }
 .brand span { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
 .logo { width: 36px; height: 36px; flex: none; filter: drop-shadow(0 0 10px #2de2c355); }
@@ -27,7 +27,7 @@ a { color: var(--teal); text-decoration: none; } a:hover { text-decoration: unde
 .operator label { display: flex; align-items: center; gap: 8px; }
 .operator input { width: 120px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); padding: 7px 9px; }
 .operator form { display: flex; gap: 6px; }
-.health { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 12px;
+.health { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 12px; white-space: nowrap; flex-shrink: 0;
   border: 1px solid #3ddc9744; background: #3ddc9714; color: var(--green); }
 .health i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0 currentColor; animation: beat 2s infinite; }
 .health.warn { color: var(--amber); border-color: #f5b54444; background: #f5b54414; }
@@ -203,6 +203,7 @@ td small { display: block; color: var(--faint); margin-top: 3px; font-size: 12px
   .grid { grid-template-columns: 1fr; } .try { flex-direction: column; align-items: flex-start; }
   .proposal { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); } .guarantees { grid-template-columns: 1fr; }
   .station .hint { display: none; }
+  .brand span, .operator label { display: none; }   /* keep the top bar on one line */
 }
 @media (max-width: 600px) {
   .topbar { padding: 0 14px; } .brand span, .operator label { display: none; }
