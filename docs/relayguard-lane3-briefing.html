@@ -330,6 +330,10 @@ ledger: connected (1 expired/dead-lettered)</div>
 
 <section>
   <h2>Getting it live on the web</h2>
+  <div class="callout">
+    <b>Update, Dec 6, 2026</b>
+    <span>This was the plan in November. What shipped: one AWS EC2 server (<code>m7i-flex.large</code>, 8 GB) running k3s, with images built on the server instead of a registry, HTTPS through Traefik and Let&#39;s Encrypt, and the demo at <a href="https://relayguard.duckdns.org">relayguard.duckdns.org</a>. Steps are in <a href="../deploy/k3s/README.md">deploy/k3s/README.md</a>.</span>
+  </div>
   <p>The professor wants the system running on a one-node Kubernetes cluster that anyone can open in a browser, on free or low-cost hosting. Katherine (Lane 4) owns the deploy; each lane provides the Kubernetes files for its own services. The plan that fits the requirement:</p>
   <ol class="steps">
     <li><b>Rent one server.</b> A DigitalOcean droplet running Ubuntu 24.04. Kafka, Temporal, Postgres and Iggy together need roughly 8 GB of RAM. The GitHub Student Developer Pack has historically included DigitalOcean credit, which would cover the semester; check the current offer and price before buying.</li>
