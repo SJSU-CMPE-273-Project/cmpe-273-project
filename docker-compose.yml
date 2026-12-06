@@ -1,7 +1,9 @@
 # RelayGuard local platform (Milestone 1)
 #
 #   docker compose up -d                  # core platform
-#   docker compose --profile obs up -d    # + tracing (Jaeger)
+#   docker compose --profile obs up -d    # + Jaeger UI (tracing still off)
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 docker compose --profile obs up -d --build
+#                                         # + tracing in every service
 #
 # Services in ./services/* get added here as each team member builds theirs.
 
@@ -134,6 +136,9 @@ services:
       IGGY_ROOT_USERNAME: ${IGGY_ROOT_USERNAME:-iggy}
       IGGY_ROOT_PASSWORD: ${IGGY_ROOT_PASSWORD:-Secret123}
       KAFKA_BROKERS: kafka:9092
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: ingest-bridge
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     restart: unless-stopped
 
   # --------------------------------------------------------------- Temporal
@@ -191,6 +196,9 @@ services:
       TEMPORAL_NAMESPACE: relayguard
       KAFKA_BROKERS: kafka:9092
       DATABASE_URL: postgresql://${POSTGRES_USER:-relayguard}:${POSTGRES_PASSWORD:-relayguard}@postgres:5432/${POSTGRES_DB:-relayguard}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: delivery-worker
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     read_only: true
     restart: unless-stopped
 
@@ -200,6 +208,9 @@ services:
       PROVIDER_BASE_URL: ${PUSH_EMAIL_PROVIDER_BASE_URL-http://oracle:8080}
       FAULT_MODE: ${PUSH_EMAIL_FAULT_MODE:-ok}
       ADMIN_TOKEN: ${ADAPTER_ADMIN_TOKEN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: push-email-adapter
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     ports:
       - "18083:8080"
     read_only: true
@@ -228,6 +239,9 @@ services:
       PROVIDER_URL: ${SMS_PROVIDER_URL-http://oracle:8080/sms}
       FAULT_MODE: ${SMS_PRIMARY_FAULT_MODE:-ok}
       ADMIN_TOKEN: ${ADAPTER_ADMIN_TOKEN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: sms-adapter-primary
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     ports:
       - "127.0.0.1:18081:8080"
     read_only: true          # stateless: nothing is written to disk
@@ -240,6 +254,9 @@ services:
       PROVIDER_URL: ${SMS_PROVIDER_URL-http://oracle:8080/sms}
       FAULT_MODE: ${SMS_SECONDARY_FAULT_MODE:-ok}
       ADMIN_TOKEN: ${ADAPTER_ADMIN_TOKEN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: sms-adapter-secondary
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     ports:
       - "127.0.0.1:18082:8080"
 
@@ -252,6 +269,9 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-relayguard}:${POSTGRES_PASSWORD:-relayguard}@postgres:5432/${POSTGRES_DB:-relayguard}
       P99_TARGET_MS: ${ORACLE_P99_TARGET_MS:-2000}
       ADMIN_TOKEN: ${ORACLE_ADMIN_TOKEN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}  # blank = tracing off; e.g. http://jaeger:4318
+      OTEL_SERVICE_NAME: oracle
+      OTEL_EXPORTER_OTLP_HEADERS:  # passed only if set in your shell; agentless Instana: x-instana-key=<key>
     ports:
       - "127.0.0.1:18080:8080"
     read_only: true
