@@ -23,7 +23,7 @@ RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) 
 | | |
 |---|---|
 | **Course** | CMPE 273 Enterprise Distributed Systems, Fall 2026, San José State University |
-| **Team** | GroupProject 8: Y-Nha Nguyen (team lead), Aaron Jiang, Katherine Li, Pooja Singh |
+| **Team** | GroupProject 8: Y-Nha Nguyen (team lead), Pooja Singh, Katherine Li, Aaron Jiang  |
 | **Repository** | https://github.com/SJSU-CMPE-273-Project/cmpe-273-project |
 | **Project board** | [RelayGuard Sprint Board](https://github.com/orgs/SJSU-CMPE-273-Project/projects/1): every issue with its lane, sprint and status (Todo, In Progress, Done) |
 | **Work tracking** | GitHub [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) (one per task, labelled `lane-1` … `lane-4` or `team`) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones) (one per sprint). See [How we work](#how-we-work) |
