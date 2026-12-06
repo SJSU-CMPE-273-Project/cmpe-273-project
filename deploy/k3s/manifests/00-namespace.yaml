@@ -1,0 +1,23 @@
+# RelayGuard on one-node k3s (AWS EC2). Everything lives in this namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: relayguard
+---
+# Non-secret settings shared by several services.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: relayguard-config
+  namespace: relayguard
+data:
+  POSTGRES_USER: relayguard
+  POSTGRES_DB: relayguard
+  IGGY_ROOT_USERNAME: iggy
+  KAFKA_BROKERS: kafka:9092
+  KAFKA_BOOTSTRAP: kafka:9092
+  TEMPORAL_ADDRESS: temporal:7233
+  TEMPORAL_NAMESPACE: relayguard
+  ORACLE_URL: http://oracle:8080
+  # Adapters and the oracle send traces here (OTLP over HTTP).
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
