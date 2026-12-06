@@ -18,13 +18,8 @@
 POSTGRES_HOST_PORT=5434 docker compose up -d --build postgres delivery-worker ops-console demo-trigger
 ```
 
-<<<<<<< HEAD
-Open `http://localhost:18090` for the public landing page, then choose **Open ops console**.
-The console is also available directly at `http://localhost:18090/console`.
-=======
 Open `http://localhost:18084`. The push/email adapter uses port `18083`;
 set `OPS_CONSOLE_HOST_PORT` to choose another console port.
->>>>>>> 7e804b4e74fdbc9ed7640800e99494e871700cad
 Set `OPERATOR_TOKEN` to require Bearer authentication:
 
 ```bash
@@ -47,16 +42,10 @@ per second, 30-second cooldown), and open the Oracle report. The local Compose d
 targets the adapter path; k3s config targets Iggy and therefore requires the Lane 2
 worker. The adapter-only mode does not prove worker delivery or Kafka balancing.
 
-For any public droplet deployment, set a unique random `OPERATOR_TOKEN` in the
-deployment Secret/environment. In public-demo mode the dashboard reads and the
-fixed smoke trigger remain anonymous, while operator mutations return 403. Outside
-public-demo mode, protected API routes require `Authorization: Bearer <token>`.
-Never put the token in the React bundle or commit it to the repository.
-
-On a droplet, use the k3s path in [deploy/k3s/README.md](../../deploy/k3s/README.md)
-or the Caddy fallback by setting `DOMAIN` and running Compose with
-`docker-compose.droplet.yml`. The Caddy config obtains HTTPS certificates
-automatically. Do not expose app or broker ports in the droplet firewall.
+The live deployment (https://relayguard.duckdns.org, AWS EC2 with k3s) runs two
+public replicas with `PUBLIC_DEMO=true` and one private operator copy with
+`PUBLIC_DEMO=false` and `OPERATOR_TOKEN`; see [deploy/k3s/README.md](../../deploy/k3s/README.md).
+Do not expose app or broker ports in the server firewall.
 
 ## Replay contract
 
