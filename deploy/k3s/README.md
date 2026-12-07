@@ -237,9 +237,9 @@ About $2.40/day (instance + Elastic IP + disk), paid from AWS credits. Stop the
 instance when it is not needed; the Elastic IP and PVC data survive a stop/start.
 >>>>>>> d3bded331804a11eea16521ce0cc3271f473ea28
 
-## Public viewers: operator console, Kafka UI, Iggy Web UI
+## Public viewers: operator console, Kafka UI, Iggy Web UI, Temporal UI, Postgres
 
-`manifests/70-viewers.yaml` puts three more screens on public HTTPS URLs (DuckDNS resolves every
+`manifests/70-viewers.yaml` puts five more screens on public HTTPS URLs (DuckDNS resolves every
 subdomain to the same Elastic IP; only ports 80 and 443 are used, so the security group is unchanged):
 
 | URL | What | Access |
@@ -248,6 +248,8 @@ subdomain to the same Elastic IP; only ports 80 and 443 are used, so the securit
 | https://kafka.relayguard.duckdns.org | Kafka UI (kafbat) | Open, **read-only** mode: no topic changes, producing or offset resets |
 | https://iggy.relayguard.duckdns.org | Iggy Web UI | Sign in as `viewer` (`copy-token.sh iggy`); read servers/streams/topics only |
 | https://iggy-api.relayguard.duckdns.org | Iggy HTTP API | Called by the Iggy Web UI from the browser; needs an Iggy login |
+| https://temporal.relayguard.duckdns.org | Temporal UI | Open, write actions disabled (no cancel, terminate, signal or reset); the dev server's own UI on 8233 stays internal |
+| https://postgres.relayguard.duckdns.org | pgweb | Open, `--readonly` + `--lock-session`, connected as the SELECT-only `viewer_ro` role (read-only transactions, 5 s timeout, 5 connections) |
 
 Create the read-only Iggy user once (the password never prints):
 
@@ -257,4 +259,22 @@ VPW=$(openssl rand -hex 12)
 $K patch secret relayguard-secrets --type merge -p "{\"stringData\":{\"iggy-viewer-password\":\"$VPW\"}}"
 $K exec iggy-0 -- sh -c "iggy --transport tcp -u \"\$IGGY_ROOT_USERNAME\" -p \"\$IGGY_ROOT_PASSWORD\" user create viewer $VPW -g r_srv,r_str,r_top"
 unset VPW
+```
+
+Create the read-only Postgres role once (the password never prints):
+
+```bash
+K="sudo k3s kubectl -n relayguard"
+P=$(openssl rand -hex 16)
+$K patch secret relayguard-secrets --type merge -p "{\"stringData\":{\"postgres-viewer-password\":\"$P\"}}"
+$K exec -i postgres-0 -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
+CREATE ROLE viewer_ro LOGIN CONNECTION LIMIT 5 PASSWORD '$P';
+ALTER ROLE viewer_ro SET default_transaction_read_only = on;
+ALTER ROLE viewer_ro SET statement_timeout = '5s';
+GRANT CONNECT ON DATABASE relayguard TO viewer_ro;
+GRANT USAGE ON SCHEMA public TO viewer_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO viewer_ro;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO viewer_ro;
+SQL
+unset P
 ```

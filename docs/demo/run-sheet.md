@@ -17,6 +17,8 @@ So everything is now public over HTTPS:
 | Public site | https://relayguard.duckdns.org | Open, read-only |
 | Iggy (intake queue) | https://iggy.relayguard.duckdns.org | Username `viewer`, password via `deploy/k3s/copy-token.sh iggy`; read-only user |
 | Kafka (event log) | https://kafka.relayguard.duckdns.org | Open, read-only mode |
+| Temporal (workflows) | https://temporal.relayguard.duckdns.org | Open, write actions disabled; one `AccountWorkflow` per account |
+| Postgres (database) | https://postgres.relayguard.duckdns.org | Open, read-only viewer (pgweb) as a SELECT-only database user |
 | Operator console | https://operator.relayguard.duckdns.org | Operator token on every request (`deploy/k3s/copy-token.sh`) |
 | Jaeger traces | https://relayguard.duckdns.org/jaeger | Open, read-only |
 
@@ -138,7 +140,7 @@ Security hardening (say it; it is graded):
 | Transport | HTTPS everywhere, auto-renewing Let's Encrypt certificates, HTTP redirected to HTTPS |
 | Public site | Read-only (replay, kill switch, approval return 403); test button limited to 3 messages per 30 s |
 | Operator console | Operator token on every request, reads included; 20 replays a day cap; every action audited by name |
-| Broker viewers | Kafka UI read-only mode; Iggy `viewer` user with read-only permissions |
+| Data viewers | Kafka UI read-only mode; Iggy `viewer` user with read-only permissions; Temporal UI with write actions disabled; Postgres viewer as a SELECT-only role (read-only transactions, 5 s query timeout) plus pgweb read-only mode |
 | Containers | Console pods non-root with read-only file system; privilege escalation blocked, Linux capabilities dropped |
 | Secrets | Kubernetes secrets on the server, never in Git; scripts copy them to the clipboard without printing |
 | Privacy | Traces and the AI never see phone numbers or message text |
@@ -146,7 +148,7 @@ Security hardening (say it; it is graded):
 
 Honest limit: "One server, so not highly available yet. Next: more nodes, replicated Kafka, a managed database; in production the operator console would also sit behind single sign-on or a VPN."
 
-Optional: `deploy/k3s/show.sh deploy` (node, 11 Deployments + 4 StatefulSets ready, volumes, certificate, load).
+Optional: `deploy/k3s/show.sh deploy` (node, 15 Deployments + 4 StatefulSets ready, volumes, certificate, load).
 
 ## Which failed message to use
 
@@ -180,7 +182,7 @@ If the professor names a person, that person answers first.
 | Topic | Answers first |
 | --- | --- |
 | Producers, Iggy, ingest bridge, Kafka, Temporal workflow, DLQ agent and prompts | Y-Nha |
-| Adapters, Oracle, Toxiproxy, T0–T8, tracing setup, AWS, security, Kafka/Iggy viewers | Pooja |
+| Adapters, Oracle, Toxiproxy, T0–T8, tracing setup, AWS, security, Kafka/Iggy/Temporal/Postgres viewers | Pooja |
 | Ops Console screens and design | Katherine |
 | Jaeger traces and verification, Instana | Aaron |
 
