@@ -1,3 +1,4 @@
+"""Internal-only, fixed three-event smoke trigger used by the public console."""
 """Internal-only, fixed smoke trigger used by the public console: 3 new events, then the same 3 again."""
 from __future__ import annotations
 
