@@ -172,7 +172,7 @@ Live at **https://relayguard.duckdns.org** (ops console). Traces: **/jaeger**.
   (dashboard, DLQ, metrics; test data only). `PUBLIC_DEMO=true` makes it read-only:
   replay, kill switch and agent approval return 403. The "Run demo" trigger stays
   available because it is bounded (3 events, then a cooldown).
-- **Observability:** adapters and oracle export OTLP/HTTP to `jaeger:4318`.
+- **Observability:** ingest-bridge, delivery workers, adapters and oracle export OTLP/HTTP to `jaeger:4318`.
 
 Manifests mirror `docker-compose.yml` (same service names, ports, scripts), so the
 code needs no changes. Repo files are loaded into ConfigMaps by `deploy.sh`:
@@ -205,6 +205,9 @@ deploy/k3s/operator-console.sh      # then open http://localhost:3001
 
 Step-by-step demo script (checklist, what to click and say, fallbacks, Q&A):
 [docs/demo/run-sheet.md](../../docs/demo/run-sheet.md).
+
+To show the internals during Q&A (read-only, nothing secret printed), from a second terminal:
+`deploy/k3s/show.sh oracle | kafka | toxiproxy | pods | all`.
 
 Sign in with the operator token. Read it on the server only, never paste it in chat:
 `sudo k3s kubectl -n relayguard get secret relayguard-secrets -o jsonpath='{.data.operator-token}' | base64 -d; echo`

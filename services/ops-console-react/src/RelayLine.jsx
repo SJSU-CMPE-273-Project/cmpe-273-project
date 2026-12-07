@@ -156,8 +156,8 @@ export default function RelayLine({ deliveredEvents, dlqCount, rejectCount, live
           <circle r="24" className="ring" />
           <circle r="19" fill="url(#rg-node)" className="core" />
           <text className="num" y="5">{down && s.id === 'primary' ? '✕' : i < 3 ? i + 1 : i === 5 ? '✓' : '4'}</text>
-          <text className="label" y={below ? 42 : -36}>{s.label}</text>
-          <text className="hint" y={below ? 57 : -22}>{s.hint}</text>
+          <text className="label" y={below ? 42 : -50}>{s.label}</text>
+          <text className="hint" y={below ? 57 : -34}>{s.hint}</text>
         </g>;
       })}
 

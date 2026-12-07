@@ -32,6 +32,9 @@ spec:
               valueFrom: { secretKeyRef: { name: relayguard-secrets, key: iggy-password } }
             - name: KAFKA_BROKERS
               valueFrom: { configMapKeyRef: { name: relayguard-config, key: KAFKA_BROKERS } }
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: OTEL_EXPORTER_OTLP_ENDPOINT } }
+            - { name: OTEL_SERVICE_NAME, value: ingest-bridge }
           resources:
             requests: { cpu: 50m, memory: 64Mi }
             limits: { memory: 256Mi }
@@ -75,6 +78,9 @@ spec:
               valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-password } }
             - name: DATABASE_URL
               value: postgresql://relayguard:$(POSTGRES_PASSWORD)@postgres:5432/relayguard
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: OTEL_EXPORTER_OTLP_ENDPOINT } }
+            - { name: OTEL_SERVICE_NAME, value: delivery-worker }
           resources:
             requests: { cpu: 100m, memory: 96Mi }
             limits: { memory: 384Mi }

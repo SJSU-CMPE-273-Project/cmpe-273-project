@@ -96,6 +96,23 @@ Keep talking while you fix it; every problem below has a 30-second fix or a fall
 | Public site does not load | Wi-Fi, or the server stopped | Try the hotspot; if still down, show the before/after screenshots in PR #61 and the Oracle results in the report |
 | A command starts with a missing letter ("udo", "sh -i") | oh-my-zsh update prompt ate the first character | Press Enter on an empty line, then retype the command |
 
+## Show the internals (only if asked)
+
+Not part of the 6-minute script. Use it when someone asks "how do you know?" or "show me Kafka".
+
+Run these in a **second terminal** (the app's Terminal panel or the Mac Terminal app), not the one running `operator-console.sh`, and not in the Claude chat. First `cd ~/Desktop/SJSU/cmpe273/finalproject273-deploy`, then press Cmd + a few times so the back row can read the text. Nothing secret is printed, so these are safe on screen.
+
+| Command | What it shows | What to say |
+| --- | --- | --- |
+| `deploy/k3s/show.sh oracle` | The Oracle's five checks for the current run | "This is the independent checker. 0 missing, 0 delivered twice, 0 out of order. Latency is the one that fails: p99 about 7.6 s against 2 s, and we say so." |
+| `deploy/k3s/show.sh kafka` | The 6 partitions of `notifications.requested`, which worker (CONSUMER-ID) owns each, and LAG | "Two workers, three partitions each. Messages for one customer always land in the same partition, which keeps them in order. LAG 0 means nothing is waiting. If one worker dies, the other takes over its partitions." |
+| `deploy/k3s/show.sh toxiproxy` | The three links from the workers to the providers, and whether each is on | "Every call to a provider goes through here, so our tests can cut any link on command, like a real outage." |
+| `deploy/k3s/show.sh pods` | Every pod and its state | "Everything runs on one AWS server under k3s: 2 workers, 2 console pods, Kafka, Iggy, Postgres, Temporal." |
+
+The Oracle report ends with **OVERALL: FAIL** only because of the latency check. Point at the first three rows first.
+
+If a command hangs or says "Connection refused", the network is blocking SSH: switch to the hotspot (same fix as the operator console).
+
 ## Likely questions
 
 | Question | Short answer |
