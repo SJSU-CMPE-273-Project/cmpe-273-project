@@ -12,7 +12,7 @@ Everything below runs from one laptop: the public site in one browser tab, the o
 - [ ] Run `omz update` once, so the oh-my-zsh prompt does not eat the first letter of your next command
 - [ ] Open https://relayguard.duckdns.org and check the top pill says "All systems delivering" or "N messages need attention"
 - [ ] In a terminal: `cd ~/Desktop/SJSU/cmpe273/finalproject273-deploy && deploy/k3s/operator-console.sh` and leave that window open
-- [ ] Copy the operator token to the clipboard (does not show on screen): `ssh -i ~/.ssh/relayguard-273.pem ubuntu@77.113.109.110 "sudo k3s kubectl -n relayguard get secret relayguard-secrets -o jsonpath='{.data.operator-token}' | base64 -d" | pbcopy`
+- [ ] Copy the operator token to the clipboard (it never shows on screen): `deploy/k3s/copy-token.sh`. It should say "Token copied (48 characters)". Copy nothing else until you have pasted it
 - [ ] Open http://localhost:3001, type your name in **Operator**, paste the token, click **Connect**
 - [ ] Check **Needs attention** has the failed messages you plan to use (see "Which failed message to use")
 - [ ] Close the terminal that shows the token, and any DevTools Network tab
@@ -89,8 +89,9 @@ Keep talking while you fix it; every problem below has a 30-second fix or a fall
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
 | Operator tab shows **Failed to fetch** | The SSH tunnel closed (terminal closed, Mac slept, server pod restarted) | Run `deploy/k3s/operator-console.sh` again, reload the tab, paste the token, **Connect** |
-| **unauthorized** after Connect | Wrong or partial token pasted | Run the `pbcopy` command from the checklist again, then paste |
+| **unauthorized** after Connect, or "That token was not accepted" | The clipboard held something else (copying any text after the token replaces it) | Run `deploy/k3s/copy-token.sh` again, then paste straight away |
 | Operator tab blank or asks for the token again | Page was reloaded; the token lives only in the open page | Paste the token again, **Connect** |
+| Terminal A says **unable to listen on port 3001** | An old tunnel is still running on the server | Rerun `deploy/k3s/operator-console.sh`: it now clears the old one first |
 | **Ask AI** card says the source is not "model" | Gemini was slow or down, so the rule-based fallback answered | Say "if the AI provider is down, a rule-based fallback still gives a safe suggestion"; carry on |
 | Room Wi-Fi blocks SSH (port 22) | Campus network policy | Switch to the phone hotspot; the public site still works on any network |
 | Public site does not load | Wi-Fi, or the server stopped | Try the hotspot; if still down, show the before/after screenshots in PR #61 and the Oracle results in the report |

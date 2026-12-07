@@ -64,7 +64,7 @@ Step-by-step demo script (checklist, what to click and say, fallbacks, Q&A):
 To show the internals during Q&A (read-only, nothing secret printed), from a second terminal:
 `deploy/k3s/show.sh oracle | kafka | toxiproxy | pods | all`.
 
-Sign in with the operator token. Read it on the server only, never paste it in chat:
+Sign in with the operator token: `deploy/k3s/copy-token.sh` puts it on the clipboard without printing it. Or read it on the server, never paste it in chat:
 `sudo k3s kubectl -n relayguard get secret relayguard-secrets -o jsonpath='{.data.operator-token}' | base64 -d; echo`
 
 Secrets live only in the cluster (`relayguard-secrets`, random values created on

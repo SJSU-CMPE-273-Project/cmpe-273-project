@@ -10,5 +10,7 @@ KEY="${KEY:-$HOME/.ssh/relayguard-273.pem}"
 HOST="${HOST:-ubuntu@77.113.109.110}"
 PORT="${PORT:-3001}"
 echo "Operator console: http://localhost:${PORT}  (Ctrl-C to close)"
+# A tunnel that dropped (Mac slept, Wi-Fi changed) can leave its port-forward running
+# on the server and holding the port ("unable to listen"). Free it first.
 exec ssh -i "$KEY" -t -L "${PORT}:127.0.0.1:${PORT}" "$HOST" \
-  "sudo k3s kubectl -n relayguard port-forward --address 127.0.0.1 svc/ops-console-operator ${PORT}:3000"
+  "sudo fuser -k -n tcp ${PORT} >/dev/null 2>&1 && sleep 1; sudo k3s kubectl -n relayguard port-forward --address 127.0.0.1 svc/ops-console-operator ${PORT}:3000"
