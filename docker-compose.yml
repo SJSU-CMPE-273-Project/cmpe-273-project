@@ -312,6 +312,30 @@ services:
 
   # ---------------------------------------------------- Ops Console (Lane 4)
   # Public demo surface: read-only data plus approved replay/guardrail actions.
+<<<<<<< HEAD
+  ops-console:
+    build:
+      context: ./services/ops-console-react
+    depends_on:
+      postgres:
+        condition: service_healthy
+      demo-trigger:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-relayguard}:${POSTGRES_PASSWORD:-relayguard}@postgres:5432/${POSTGRES_DB:-relayguard}
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN:-}
+      REPLAY_DAILY_CAP: ${REPLAY_DAILY_CAP:-20}
+      AGENT_PROMPT_VERSION: ${AGENT_PROMPT_VERSION:-dlq-v1}
+      PUBLIC_DEMO: ${PUBLIC_DEMO:-false}
+      ORACLE_URL: http://oracle:8080
+      DEMO_TRIGGER_URL: http://demo-trigger:8099
+    ports:
+      - "${OPS_CONSOLE_BIND:-127.0.0.1}:${OPS_CONSOLE_HOST_PORT:-18090}:3000"
+    read_only: true
+    tmpfs: [/tmp]
+
+=======
+>>>>>>> 7e804b4e74fdbc9ed7640800e99494e871700cad
   # Fixed, bounded smoke-test trigger. It is reachable only inside Compose.
   demo-trigger:
     build:

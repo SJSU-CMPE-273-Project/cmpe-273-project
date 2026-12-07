@@ -376,9 +376,6 @@ function App() {
   </main>;
 }
 
-<<<<<<< Updated upstream
-createRoot(document.getElementById('root')).render(<App />);
-=======
 function LandingPage() {
   return <main className="landing-page">
     <header className="landing-nav">
@@ -424,4 +421,3 @@ function LandingPage() {
 const isConsoleRoute = window.location.pathname === '/console' || window.location.pathname.startsWith('/console/');
 document.title = isConsoleRoute ? 'RelayGuard Ops Console' : 'RelayGuard — Reliable notification delivery';
 createRoot(document.getElementById('root')).render(isConsoleRoute ? <App /> : <LandingPage />);
->>>>>>> Stashed changes
