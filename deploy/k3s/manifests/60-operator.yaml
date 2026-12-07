@@ -1,7 +1,8 @@
-# Private operator console: same image as the public one, but with operator actions
-# on (replay, kill switch, Ask the AI assistant, approve). It is NOT in the Ingress, so
-# it has no public URL. Reach it from a laptop over SSH with deploy/k3s/operator-console.sh,
-# then sign in with the operator token. The public site stays read-only (PUBLIC_DEMO).
+# Operator console: same image as the public one, but with operator actions on (replay,
+# kill switch, Ask the AI assistant, approve). Public at https://operator.relayguard.duckdns.org
+# (Ingress in 70-viewers.yaml) because the course requires the demo on a public URL; every
+# request, reads included, still needs the operator token. deploy/k3s/operator-console.sh
+# (SSH tunnel to localhost:3001) still works as a fallback. The public site stays read-only.
 apiVersion: v1
 kind: Service
 metadata:

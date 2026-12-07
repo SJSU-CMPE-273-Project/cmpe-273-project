@@ -236,3 +236,25 @@ KUBECONFIG=~/.kube/relayguard-273.yaml kubectl -n relayguard get pods
 About $2.40/day (instance + Elastic IP + disk), paid from AWS credits. Stop the
 instance when it is not needed; the Elastic IP and PVC data survive a stop/start.
 >>>>>>> d3bded331804a11eea16521ce0cc3271f473ea28
+
+## Public viewers: operator console, Kafka UI, Iggy Web UI
+
+`manifests/70-viewers.yaml` puts three more screens on public HTTPS URLs (DuckDNS resolves every
+subdomain to the same Elastic IP; only ports 80 and 443 are used, so the security group is unchanged):
+
+| URL | What | Access |
+|---|---|---|
+| https://operator.relayguard.duckdns.org | Operator console | Operator token on every request (`copy-token.sh`) |
+| https://kafka.relayguard.duckdns.org | Kafka UI (kafbat) | Open, **read-only** mode: no topic changes, producing or offset resets |
+| https://iggy.relayguard.duckdns.org | Iggy Web UI | Sign in as `viewer` (`copy-token.sh iggy`); read servers/streams/topics only |
+| https://iggy-api.relayguard.duckdns.org | Iggy HTTP API | Called by the Iggy Web UI from the browser; needs an Iggy login |
+
+Create the read-only Iggy user once (the password never prints):
+
+```bash
+K="sudo k3s kubectl -n relayguard"
+VPW=$(openssl rand -hex 12)
+$K patch secret relayguard-secrets --type merge -p "{\"stringData\":{\"iggy-viewer-password\":\"$VPW\"}}"
+$K exec iggy-0 -- sh -c "iggy --transport tcp -u \"\$IGGY_ROOT_USERNAME\" -p \"\$IGGY_ROOT_PASSWORD\" user create viewer $VPW -g r_srv,r_str,r_top"
+unset VPW
+```
