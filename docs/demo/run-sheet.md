@@ -2,6 +2,8 @@
 
 Exported from the team's live run sheet on Dec 6, 2026. If the two differ, the live doc is newer.
 
+**Updated Dec 7: who presents what.** Y-Nha runs Beats 1–4 (the product, about 4 minutes). Pooja runs Beats 5–8 (what is behind it, about 3 minutes). The demo comes right after Katherine's team slide and before Aaron's use-cases slide. The same script is in the speaker notes of the demo slide in the presentation.
+
 ## Before you start
 
 Everything below runs from one laptop: the public site in one browser tab, the operator console in a second tab, one terminal window kept open.
@@ -29,16 +31,24 @@ Everything below runs from one laptop: the public site in one browser tab, the o
 
 The one line to land: **RelayGuard delivers every notification exactly once and in order, even when a provider fails, and when it cannot, it parks the message safely for a human, with an AI assistant that suggests the fix.**
 
-The whole live demo takes about 6 minutes.
+The whole live demo takes about 7 minutes. Both parts run from the one laptop that has the SSH key and the open operator tunnel; hand over the keyboard at Beat 5.
 
-| # | Beat | Screen | Time |
-| --- | --- | --- | --- |
-| 1 | What RelayGuard promises | Public site, top | 1 min |
-| 2 | Real traffic and duplicate protection, one click | Public site, Try it yourself | 1.5 min |
-| 3 | Nothing is lost: the Needs-attention tray | Public site, then operator console | 1 min |
-| 4 | AI assistant and human approval | Operator console | 2 min |
+| # | Who | Beat | Screen | Time |
+| --- | --- | --- | --- | --- |
+| 1 | Y-Nha | What RelayGuard promises | Public site, top | 1 min |
+| 2 | Y-Nha | Real traffic and duplicate protection, one click | Public site, Try it yourself | 1 min |
+| 3 | Y-Nha | Nothing is lost: the Needs-attention tray | Public site, then operator console | 0.5 min |
+| 4 | Y-Nha | AI assistant and human approval | Operator console | 1.5 min |
+| 5 | Pooja | The trace of the message Y-Nha just approved | Tab 4, Jaeger | 45 s |
+| 6 | Pooja | What runs where, and how order is kept | Terminal, `show.sh pods` and `show.sh kafka` | 1 min |
+| 7 | Pooja | How we know the numbers are true | Terminal, `show.sh oracle` | 30 s |
+| 8 | Pooja | The server and its firewall | Tab 3, AWS console | 45 s |
+
+Browser tabs: 1 public site, 2 operator console (localhost:3001), 3 AWS console on EC2 → Instances filtered to `relayguard`, 4 Jaeger Search. Terminals: A runs `operator-console.sh` (leave it alone), B is for `show.sh`, already `cd`'d into the repo and zoomed in.
 
 ## Script: what to click and what to say
+
+### Y-Nha: Beats 1–4 (the product)
 
 **Beat 1. What RelayGuard promises (public site, top)**
 
@@ -70,6 +80,34 @@ The whole live demo takes about 6 minutes.
 3. Click **Approve**. Scroll up: the message leaves Needs attention and **Delivered** goes up by 1. Say: "A human approved it, and it was delivered once."
 4. Click **Ask AI** on the permanently refused message. Say: "Here the provider actively refused it, so the AI says escalate, not retry. It never acts on its own; a human approves every action, and it is all in the audit log."
 5. Close: "Exactly once, in order, nothing lost, and a human stays in control."
+6. Hand over: "Pooja will show you what's behind this. Pooja?"
+
+### Pooja: Beats 5–8 (what is behind it)
+
+**Beat 5. The trace of the message Y-Nha just approved (tab 4, Jaeger)**
+
+1. **Service** `delivery-worker`, **Tags** `relayguard.account_id=lg-park1206-0002` → **Find Traces** → open the top trace. If nothing shows, set **Lookback** to Last 2 days; if still nothing, use Trace 1 in section C below instead.
+2. Point at the spans in order: delivery.attempt sms_primary (error) → sms_secondary (error) → push (error) → delivery.dead_letter.
+3. Say: "This is the trace of the message Y-Nha just approved. You can see the failover in order: main SMS failed, backup SMS failed, push failed, and only then was it parked for a human. One message, one trace, across services in Go, Ruby and Python. We record the message ID and the provider, never the phone number or the text."
+
+**Beat 6. What runs where, and how order is kept (terminal B)**
+
+1. Run `deploy/k3s/show.sh pods`. Say: "Everything runs on one AWS server under k3s, a lightweight Kubernetes. Producers write to Apache Iggy, a fast message log. A Go bridge moves messages into Kafka and drops any repeated IDs. Two delivery workers run the Temporal workflows, and Postgres keeps the record of every delivery."
+2. Run `deploy/k3s/show.sh kafka`. Say: "This is how we keep order. The topic has 6 partitions shared by 2 workers. All of one customer's messages go to the same partition, so they stay in order. Lag 0 means nothing is waiting. If one worker dies, the other takes over its partitions."
+
+**Beat 7. How we know the numbers are true (terminal B)**
+
+1. Run `deploy/k3s/show.sh oracle`. Point at the first three rows before the last line.
+2. Say: "The Oracle plays the SMS provider and grades every run: 0 missing, 0 delivered twice, 0 out of order. The only fail is latency, which Y-Nha already mentioned."
+
+**Beat 8. The server and its firewall (tab 3, AWS console)**
+
+1. Click the **relayguard-273** instance. Say: "Here's the server: one EC2 machine in Ohio with a fixed IP address."
+2. **Security** tab → **relayguard-273-sg** → **Inbound rules**. Point at the **Port** column only; do not zoom into **Source** (it shows our home IPs). Say: "This is its firewall. Only three ports are open: 80 and 443 for the public website, and 22 for SSH, which only accepts our own addresses. The operator console has no public address at all; I reach it through an encrypted SSH tunnel."
+3. Only if time is left: run `deploy/k3s/show.sh deploy` (workloads, disk volumes, HTTPS certificate).
+4. Hand over: "That's the live system. Aaron will take you through the design."
+
+Click-by-click detail and fallbacks for Beats 5 and 8 are in "AWS console, security group and Jaeger" below; what each `show.sh` command prints is in "Show the internals".
 
 ## Which failed message to use
 
@@ -100,7 +138,7 @@ Keep talking while you fix it; every problem below has a 30-second fix or a fall
 | Public site does not load | Wi-Fi, or the server stopped | Try the hotspot; if still down, show the before/after screenshots in PR #61 and the Oracle results in the report |
 | A command starts with a missing letter ("udo", "sh -i") | oh-my-zsh update prompt ate the first character | Press Enter on an empty line, then retype the command |
 
-## AWS console, security group and Jaeger (Pooja)
+## AWS console, security group and Jaeger (Pooja, Beats 5 and 8)
 
 **In setup (2 minutes):** in browser tab 3, sign in to the AWS console, check the region (top right) says **Ohio (us-east-2)**, open **EC2 → Instances**, type `relayguard` in the search box and leave it there. Open tab 4 at https://relayguard.duckdns.org/jaeger and leave it on Search. That way no password is ever typed on screen.
 
@@ -124,7 +162,7 @@ If asked about **Outbound rules**: "Outbound is the server calling out, to Gemin
 
 Careful: the SSH rows show your home and hotspot IPs. Point at the **Port** column, do not zoom into **Source**, and move on. Never click IAM, Billing, Key pairs or **Edit inbound rules** on screen; add the classroom IP before the demo.
 
-**C. Jaeger (about 60 seconds, after Beat 2 or in Q&A)**
+**C. Jaeger (Beat 5: C4 first; Trace 1 is the fallback and for Q&A)**
 
 Trace 1, a normal delivery (the message from the Beat 2 click):
 
@@ -142,11 +180,11 @@ Trace 2, a failover (d7aecc65, the message approved in Beat 4):
 
 If C4 finds nothing, set **Lookback** to Last 2 days; if still nothing, skip it. Trace 1 alone is enough.
 
-**Order on the day:** Beat 4 → A → B → terminal `deploy/k3s/show.sh deploy` → GitHub `deploy/k3s/manifests/`. Jaeger goes right after Beat 2 ("here is that test message's trace") or in Q&A.
+**Order on the day (Dec 7 split):** Beat 4 (Y-Nha) → C4 failover trace → `show.sh pods` → `show.sh kafka` → `show.sh oracle` → A → B → `show.sh deploy` only if time is left. Trace 1 (C1–C3) is the fallback if C4 finds nothing, or for Q&A.
 
-## Show the internals (only if asked)
+## Show the internals (Beats 6–7, and in Q&A)
 
-Not part of the 6-minute script. Use it when someone asks "how do you know?" or "show me Kafka".
+`pods`, `kafka` and `oracle` are Beats 6–7; the rest are for when someone asks "how do you know?" or "show me Kafka".
 
 Run these in a **second terminal** (the app's Terminal panel or the Mac Terminal app), not the one running `operator-console.sh`, and not in the Claude chat. First `cd ~/Desktop/SJSU/cmpe273/finalproject273-deploy`, then press Cmd + a few times so the back row can read the text. Nothing secret is printed, so these are safe on screen.
 
