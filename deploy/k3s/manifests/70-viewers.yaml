@@ -1,0 +1,252 @@
+# Public viewers for the live demo (the course requires every demo screen on a public URL):
+#   https://operator.relayguard.duckdns.org  operator console; every request still needs the operator token
+#   https://kafka.relayguard.duckdns.org     Kafka UI in READ-ONLY mode: topics, partitions, offsets, consumer lag
+#   https://iggy.relayguard.duckdns.org      Iggy Web UI; sign in as the read-only "viewer" Iggy user
+#   https://iggy-api.relayguard.duckdns.org  Iggy HTTP API, which the Iggy Web UI calls from the browser
+#   https://temporal.relayguard.duckdns.org  Temporal UI with write actions disabled: one workflow per account
+#   https://postgres.relayguard.duckdns.org  pgweb, read-only, as the SELECT-only "viewer_ro" role
+# DuckDNS resolves every subdomain of relayguard.duckdns.org to the same Elastic IP, and only
+# ports 80 and 443 are used, so the security group does not change. The "viewer" Iggy user has
+# read-only permissions (servers, streams, topics); create it once with the commands in
+# deploy/k3s/README.md. Its password is in relayguard-secrets/iggy-viewer-password.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-ui
+  namespace: relayguard
+spec:
+  selector: { app: kafka-ui }
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-ui
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: kafka-ui }
+  template:
+    metadata:
+      labels: { app: kafka-ui }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: kafka-ui
+          image: kafbat/kafka-ui:ce0a7b2
+          env:
+            - { name: KAFKA_CLUSTERS_0_NAME, value: relayguard }
+            - { name: KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS, value: "kafka:9092" }
+            # Read-only: no creating or deleting topics, no producing, no resetting offsets.
+            - { name: KAFKA_CLUSTERS_0_READONLY, value: "true" }
+            - { name: DYNAMIC_CONFIG_ENABLED, value: "false" }
+            - { name: JAVA_OPTS, value: "-Xms128m -Xmx384m" }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /actuator/health, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 640Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iggy-web-ui
+  namespace: relayguard
+spec:
+  selector: { app: iggy-web-ui }
+  ports:
+    - { name: http, port: 3050 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iggy-web-ui
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: iggy-web-ui }
+  template:
+    metadata:
+      labels: { app: iggy-web-ui }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: iggy-web-ui
+          image: apache/iggy-web-ui:0.5.0
+          env:
+            # The browser calls this URL directly, so it must be public.
+            - { name: PUBLIC_IGGY_API_URL, value: "https://iggy-api.relayguard.duckdns.org" }
+          ports:
+            - { name: http, containerPort: 3050 }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+---
+# Temporal's own dev-server UI (port 8233) can cancel and terminate workflows, so it stays
+# internal. This separate Temporal UI has every write action switched off.
+apiVersion: v1
+kind: Service
+metadata:
+  name: temporal-ui
+  namespace: relayguard
+spec:
+  selector: { app: temporal-ui }
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: temporal-ui
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: temporal-ui }
+  template:
+    metadata:
+      labels: { app: temporal-ui }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: temporal-ui
+          image: temporalio/ui:2.34.0
+          env:
+            - { name: TEMPORAL_ADDRESS, value: "temporal:7233" }
+            - { name: TEMPORAL_DEFAULT_NAMESPACE, value: relayguard }
+            # Read-only: no cancel, terminate, signal, reset or batch actions.
+            - { name: TEMPORAL_DISABLE_WRITE_ACTIONS, value: "true" }
+            - { name: TEMPORAL_CORS_ORIGINS, value: "https://temporal.relayguard.duckdns.org" }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            # The UI writes its config file at startup, which needs the default capabilities.
+            allowPrivilegeEscalation: false
+---
+# pgweb, a small Postgres browser, signed in as "viewer_ro": a database role that can only
+# SELECT, with read-only transactions and a 5-second statement timeout. pgweb's own
+# --readonly and --lock-session add a second layer (no writes, no switching databases).
+# Create the role once with the commands in deploy/k3s/README.md; its password is in
+# relayguard-secrets/postgres-viewer-password.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pgweb
+  namespace: relayguard
+spec:
+  selector: { app: pgweb }
+  ports:
+    - { name: http, port: 8081 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pgweb
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: pgweb }
+  template:
+    metadata:
+      labels: { app: pgweb }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: pgweb
+          image: sosedoff/pgweb:0.16.2
+          env:
+            - name: VIEWER_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-viewer-password } }
+            - { name: PGWEB_DATABASE_URL, value: "postgres://viewer_ro:$(VIEWER_PASSWORD)@postgres:5432/relayguard?sslmode=disable" }
+          args: ["--bind=0.0.0.0", "--listen=8081", "--readonly", "--lock-session", "--skip-open"]
+          ports:
+            - { name: http, containerPort: 8081 }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: relayguard-viewers
+  namespace: relayguard
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.middlewares: relayguard-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - operator.relayguard.duckdns.org
+        - kafka.relayguard.duckdns.org
+        - iggy.relayguard.duckdns.org
+        - iggy-api.relayguard.duckdns.org
+        - temporal.relayguard.duckdns.org
+        - postgres.relayguard.duckdns.org
+      secretName: relayguard-viewers-tls
+  rules:
+    - host: operator.relayguard.duckdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: ops-console-operator, port: { number: 3000 } }
+    - host: kafka.relayguard.duckdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: kafka-ui, port: { number: 8080 } }
+    - host: iggy.relayguard.duckdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: iggy-web-ui, port: { number: 3050 } }
+    - host: iggy-api.relayguard.duckdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: iggy, port: { number: 3000 } }
+    - host: temporal.relayguard.duckdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: temporal-ui, port: { number: 8080 } }
+    - host: postgres.relayguard.duckdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: pgweb, port: { number: 8081 } }
