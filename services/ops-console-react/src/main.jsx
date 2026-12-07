@@ -72,12 +72,7 @@ function useCountUp(target) {
 }
 
 function Logo() {
-  return <svg className="logo" viewBox="0 0 40 40" aria-hidden="true">
-    <defs><linearGradient id="rg-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2de2c3" /><stop offset="1" stopColor="#5fb8ff" /></linearGradient></defs>
-    <path d="M20 3 L34 8 V19 C34 28 28 34 20 37 C12 34 6 28 6 19 V8 Z" fill="url(#rg-logo)" />
-    <path d="M12 21 C15 16 18 26 21 20 S27 17 29 19" stroke="#06283a" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-    <circle cx="29" cy="19" r="2.4" fill="#06283a" />
-  </svg>;
+  return <img className="logo" src="/relayguard-logo.svg" alt="" />;
 }
 
 function Guarantee({ title, check, unit, explain }) {
@@ -381,4 +376,52 @@ function App() {
   </main>;
 }
 
+<<<<<<< Updated upstream
 createRoot(document.getElementById('root')).render(<App />);
+=======
+function LandingPage() {
+  return <main className="landing-page">
+    <header className="landing-nav">
+      <a className="landing-brand" href="/" aria-label="RelayGuard home">
+        <span className="brandmark">RG</span>
+        <span><b>RelayGuard</b><small>Reliable notification delivery</small></span>
+      </a>
+      <a className="nav-cta" href="/console">Open ops console <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <section className="landing-hero">
+      <span className="eyebrow">NOTIFICATION DELIVERY, UNDER CONTROL</span>
+      <h1>Messages<br /><em>in motion.</em></h1>
+      <p>Track each message from intake to delivery, and respond to failures with clear status and guarded recovery.</p>
+      <a className="hero-primary" href="/console">Open ops console <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section className="landing-overview" aria-labelledby="overview-title">
+      <div className="overview-heading">
+        <span className="eyebrow">A QUICK OVERVIEW</span>
+        <h2 id="overview-title">One reliable path from event to customer.</h2>
+        <p>RelayGuard connects producers to delivery providers, with durable processing and clear recovery at every step.</p>
+      </div>
+      <ol className="overview-flow">
+        <li><span className="flow-number">01</span><b>Receive</b><span>Java, Python and Ruby producers publish a shared event contract.</span></li>
+        <li><span className="flow-number">02</span><b>Buffer &amp; order</b><span>Iggy and Kafka keep events durable and ordered by customer.</span></li>
+        <li><span className="flow-number">03</span><b>Deliver &amp; recover</b><span>Temporal retries failures and can fail over across providers.</span></li>
+        <li><span className="flow-number">04</span><b>See the outcome</b><span>The Ops Console tracks delivery; failed messages wait for review.</span></li>
+      </ol>
+      <p className="overview-note">Idempotency helps prevent duplicate sends. The independent Oracle checks delivery, duplicates and ordering.</p>
+    </section>
+
+    <section className="landing-benefits" aria-label="RelayGuard capabilities">
+      <div><b>In order</b><span>Per-account sequencing</span></div>
+      <div><b>In view</b><span>Delivery status and attempts</span></div>
+      <div><b>In control</b><span>Guarded failure recovery</span></div>
+    </section>
+
+    {/* <footer className="landing-footer"><span>RelayGuard</span><a href="/console">Ops console <span aria-hidden="true">↗</span></a></footer> */}
+  </main>;
+}
+
+const isConsoleRoute = window.location.pathname === '/console' || window.location.pathname.startsWith('/console/');
+document.title = isConsoleRoute ? 'RelayGuard Ops Console' : 'RelayGuard — Reliable notification delivery';
+createRoot(document.getElementById('root')).render(isConsoleRoute ? <App /> : <LandingPage />);
+>>>>>>> Stashed changes
