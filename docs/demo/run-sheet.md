@@ -64,23 +64,23 @@ The whole live demo takes about 6 minutes.
 
 **Beat 4. AI assistant and human approval (operator console)**
 
-1. In **Needs attention**, click **Ask AI** on the message that failed from the outage (see next section).
-2. Scroll to **AI assistant suggestions**. Say: "Gemini read the failure history and suggests a replay. It costs a fraction of a cent, and there is a daily budget."
-3. Click **Approve**. Scroll up: the message leaves Needs attention and **Delivered** goes up by 1.
+1. In **Needs attention**, click **Ask AI** on **d06714fe** (see next section).
+2. Scroll to **AI assistant suggestions**: it says **Discard**. Say: "Gemini read the failure history. This one expired, so it suggests discarding rather than sending a stale alert. It costs a fraction of a cent, and there is a daily budget."
+3. Click **Approve**. Scroll up: the message leaves Needs attention and the badge drops to 1. **Delivered** does not change. Say: "A human approved it, it is in the audit log, and nothing was sent late."
 4. Click **Ask AI** on the permanently refused message. Say: "Here the provider actively refused it, so the AI says escalate, not retry. It never acts on its own; a human approves every action, and it is all in the audit log."
 5. Close: "Exactly once, in order, nothing lost, and a human stays in control."
 
 ## Which failed message to use
 
-Three test messages are parked in Needs attention as of Dec 5. Use each once; ask for fresh ones if you use them in practice.
+Two test messages are parked in Needs attention as of Dec 6 evening. Use each once; in practice, stop at Ask AI.
 
 | Message ID starts | What happened | Gemini's likely answer | Use it for |
 | --- | --- | --- | --- |
-| `7cc06af3` | Arrived while the circuit breaker was open after an outage, so it was never really tried | Replay | Beat 4, the Ask AI then Approve moment |
-| `d06714fe` | Every provider was temporarily unavailable, then email said invalid request | Replay or escalate (less predictable) | Spare |
+| `7cc06af3` | Used up: its Discard suggestion was approved in the Dec 6 run-through, so it is no longer parked | Discard (expired) | Gone, do not use |
+| `d06714fe` | Every provider was temporarily unavailable, then email said invalid request | Discard (expired; this is what it said both times on Dec 6) | Beat 4, the Ask AI then Approve moment. The last one left: do not approve it before the demo |
 | `3740205e` | Every provider permanently refused it | Escalate (already shown in practice) | Beat 4, "the AI does not retry everything" |
 
-The failure rules are cleared, so a replay of any of them delivers. Approving an **Escalate** card only records the decision; it sends nothing. To actually resend, click **Replay**.
+Both messages have expired, so the AI suggests Discard, not Replay: approving removes the message without sending it. Approving an **Escalate** card only records the decision; it sends nothing. To actually resend, click **Replay**.
 
 ## If something goes wrong
 
