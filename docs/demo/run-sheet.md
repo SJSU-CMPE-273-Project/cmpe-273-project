@@ -109,6 +109,7 @@ Run these in a **second terminal** (the app's Terminal panel or the Mac Terminal
 | `deploy/k3s/show.sh kafka` | The 6 partitions of `notifications.requested`, which worker (CONSUMER-ID) owns each, and LAG | "Two workers, three partitions each. Messages for one customer always land in the same partition, which keeps them in order. LAG 0 means nothing is waiting. If one worker dies, the other takes over its partitions." |
 | `deploy/k3s/show.sh toxiproxy` | The three links from the workers to the providers, and whether each is on | "Every call to a provider goes through here, so our tests can cut any link on command, like a real outage." |
 | `deploy/k3s/show.sh pods` | Every pod and its state | "Everything runs on one AWS server under k3s: 2 workers, 2 console pods, Kafka, Iggy, Postgres, Temporal." |
+| `deploy/k3s/show.sh deploy` | The cloud deployment: EC2 server, k3s node, workloads (READY = WANTED), storage volumes, HTTPS certificate, disruption budgets, load | "One AWS server running k3s. Stateless services are Deployments, the data stores are StatefulSets on disk volumes, traffic comes in over HTTPS through Traefik, and at least one worker and one console stay up during restarts." |
 
 The Oracle report ends with **OVERALL: FAIL** only because of the latency check. Point at the first three rows first.
 
