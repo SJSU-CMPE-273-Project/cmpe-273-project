@@ -67,6 +67,7 @@ Every service talks through one Protobuf contract ([`contracts/`](contracts/READ
 
 | Document | Where |
 |---|---|
+| Architecture diagrams, as built (message path, failover, DLQ + AI, chaos tests, tracing, deploy) | [`docs/architecture.md`](docs/architecture.md) |
 | System overview and per-account delivery workflow (diagrams) | [Proposed Architecture](#proposed-architecture) in this README |
 | End-to-end guarantee, hop by hop | [How the end-to-end guarantee works](#how-the-end-to-end-guarantee-works-hop-by-hop) |
 | Graded requirements checklist (what the professor grades, and where) | [Graded Requirements Checklist](#graded-requirements-checklist) |
@@ -254,9 +255,11 @@ RelayGuard provides:
 
 ### System overview
 
+As built and running at https://relayguard.duckdns.org. Step-by-step diagrams (one message's path, duplicate blocking, failover, DLQ and AI approval, chaos tests, tracing, k3s deploy): [`docs/architecture.md`](docs/architecture.md).
+
 ```mermaid
 flowchart TB
-    subgraph L1["① Producers — different teams, different languages"]
+    subgraph L1["① Producers: different teams, different languages"]
         direction LR
         CB["Core Banking<br/>(Java)"]
         FR["Fraud Engine<br/>(Python)"]
@@ -265,24 +268,25 @@ flowchart TB
 
     subgraph L2["② Ingest"]
         direction LR
-        IG[("Apache Iggy<br/>ingest streams")]
-        BR["Ingest Bridge (Go)<br/>validate + dedup"]
+        IG[("Apache Iggy<br/>relayguard/requests · persisted")]
+        BR["Ingest Bridge (Go)<br/>dedup on event_id · kill switch"]
         IG --> BR
     end
 
     subgraph L3["③ Event backbone"]
         direction LR
-        K1[("Kafka<br/>notifications.requested")]
-        K2[("Kafka<br/>notifications.status")]
+        K1[("Kafka<br/>notifications.requested<br/>key = account_id")]
         DLQ[("Kafka<br/>notifications.dlq")]
     end
 
     subgraph L4["④ Durable delivery"]
         direction LR
         TS[["Temporal Server"]]
-        DW["Delivery Worker (Go)<br/>1 workflow per account"]
+        DW["Delivery Worker ×2 (Go)<br/>1 workflow per account"]
         TS <--> DW
     end
+
+    TP{{"Toxiproxy<br/>fault injection"}}
 
     subgraph L5["⑤ Channel adapters"]
         direction LR
@@ -291,26 +295,27 @@ flowchart TB
         PUSH["Push / Email<br/>(Node.js)"]
     end
 
-    PH(["📱 Customer"])
+    OR["Oracle (Python)<br/>plays the provider · grades every run"]
 
     L1 --> IG
     BR --> K1
     K1 --> DW
-    DW --> L5
-    DW -. "retries exhausted" .-> DLQ
-    DW --> K2
-    L5 --> PH
+    DW --> TP --> L5 --> OR
+    DW -. "all channels failed" .-> DLQ
 
     subgraph SIDE["Shared platform"]
         direction TB
-        DB[("PostgreSQL · AWS RDS<br/>idempotency keys · audit log")]
-        UI["Ops Console (React)<br/>timeline · DLQ · replay"]
-        OT["OpenTelemetry · Grafana"]
+        DB[("PostgreSQL<br/>dedup keys · delivery ledger · dead letters · audit")]
+        UI["Ops Console (React)<br/>public read-only + private operator"]
+        AG["DLQ agent (Gemini)<br/>suggests · human approves"]
+        OT["OpenTelemetry → Jaeger<br/>(IBM Instana trial)"]
     end
 
     BR --- DB
     DW --- DB
-    UI -. "idempotent replay" .-> K1
+    UI --- DB
+    UI -.- AG
+    UI -. "approved replay, same event_id" .-> TS
 ```
 
 ### Delivery workflow (per account)
