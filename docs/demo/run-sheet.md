@@ -15,66 +15,142 @@ So everything is now public over HTTPS:
 | Screen | URL | Access |
 | --- | --- | --- |
 | Public site | https://relayguard.duckdns.org | Open, read-only |
-| Iggy (intake queue) | https://iggy.relayguard.duckdns.org | Username `viewer`, password via `deploy/k3s/copy-token.sh iggy`; read-only user |
+| Iggy (intake queue) | https://iggy.relayguard.duckdns.org | Username `viewer`, password from the saved logins note (or `deploy/k3s/copy-token.sh iggy`); read-only user |
 | Kafka (event log) | https://kafka.relayguard.duckdns.org | Open, read-only mode |
 | Temporal (workflows) | https://temporal.relayguard.duckdns.org | Open, write actions disabled; one `AccountWorkflow` per account |
 | Postgres (database) | https://postgres.relayguard.duckdns.org | Open, read-only viewer (pgweb) as a SELECT-only database user |
-| Operator console | https://operator.relayguard.duckdns.org | Operator token on every request (`deploy/k3s/copy-token.sh`) |
+| Operator console | https://operator.relayguard.duckdns.org | Operator token on every request, from the saved logins note (or `deploy/k3s/copy-token.sh`) |
 | Jaeger traces | https://relayguard.duckdns.org/jaeger | Open, read-only |
 
-## Pitch plan and handoffs (about 14 minutes)
+
+Because every screen is a public URL, the demo runs from any laptop with a browser and the saved logins note; no SSH key or tunnel is needed. The SSH door is only for the optional `show.sh` commands.
+
+## Who presents what (merged Dec 7)
+
+The team's Dec 7 split, now on public URLs. The demo comes right after Katherine's team slide and before Aaron's use-cases slide; the same script is in the speaker notes of the demo slide. (The professor asked to skip the slide deck: if the team drops the slides, Y-Nha opens with the business problem below and Aaron gives the design part without slides.)
 
 | Part | Who | Time | Handoff line at the end |
 | --- | --- | --- | --- |
-| 1. Business problem | Y-Nha | 1 min | "Let us show you instead of telling you. Pooja is driving." |
-| 2. Live demo, public side (steps 1–8) | Y-Nha talks, Pooja clicks | 4 min | "When a message is parked, an operator takes over. Pooja?" |
-| 3. Live demo, operator side (steps 9–12) | Pooja | 2 min | "Now that you have seen it work, Y-Nha will explain how it is built." |
-| 4. Architecture and why we chose it | Y-Nha; Aaron does the Jaeger trace (suggested) | 3 min | "How do we know it holds under failure? Pooja built the test harness." |
-| 5. Failure testing | Pooja | 1.5 min | (same speaker) |
-| 6. Cloud deployment and security hardening | Pooja | 2.5 min | "That is RelayGuard. We are happy to take questions." |
+| Team slide | Katherine | | "Here is RelayGuard, live. Y-Nha?" |
+| Business problem (one breath, opens Beat 1) | Y-Nha | 30 s | |
+| Beats 1–4: the product | Y-Nha | about 4 min | "Pooja will show you what's behind this. Pooja?" |
+| Beats 5–8: what is behind it | Pooja | about 4 min | "That's the live system. Aaron will take you through the design." |
+| Design: use cases and why we chose each piece | Aaron | about 3 min | "That is RelayGuard. We are happy to take questions." |
 
-Katherine (suggested) says step 8, since she built the Ops Console. Confirm all speakers before 5:00. Pooja drives the laptop throughout.
+Hand over the keyboard at Beat 5 (or Pooja drives throughout and Y-Nha talks). Confirm the speakers before 5:00.
 
 ## Before you start (30 minutes before)
 
-You end with 6 browser tabs, in demo order, and 1 terminal.
+You end with 8 browser tabs, in demo order. A terminal is optional.
 
-- [ ] **SSH door** (only for `copy-token.sh` and `show.sh`; the websites work from any network): AWS console → EC2 → relayguard-273 → **Security** → security group → **Edit inbound rules** → **Add rule**: SSH, Source **My IP**, "classroom Dec 7" → **Save rules**
 - [ ] Laptop on power; run `caffeinate -dims` in a spare terminal
-- [ ] Terminal B: `cd ~/Desktop/SJSU/cmpe273/finalproject273-deploy`, Cmd + a few times, `deploy/k3s/show.sh pods` once
 - [ ] **Tab 1** public site; pill says "All systems delivering" or "N messages need attention"; zoom 110–125%
-- [ ] **Tab 2** Iggy: `deploy/k3s/copy-token.sh iggy`, open the Iggy URL, user `viewer`, Cmd+V, **Login**, open the **relayguard** stream
+- [ ] **Tab 2** Iggy: user `viewer`, password from the note (or let the browser fill it), **Login**, open the **relayguard** stream
 - [ ] **Tab 3** Kafka: **Topics**, row `notifications.requested`, column **Number of messages**
-- [ ] **Tab 4** operator console: `deploy/k3s/copy-token.sh`, open the operator URL, your name in **Operator**, Cmd+V, **Connect**; check five parked messages incl. `d7aecc65` and `3740205e`; do not Approve. Then copy a harmless word so the token leaves the clipboard
-- [ ] **Tab 5** Jaeger on Search; **Tab 6** AWS console, Ohio, EC2 → Instances filtered to `relayguard`
-- [ ] `clear` in Terminal B, close DevTools, tab 1 in front at the top
+- [ ] **Tab 4** operator console: your name in **Operator**, token from the note, **Connect**; check five parked messages incl. `d7aecc65` and `3740205e`; do not Approve. Clear the clipboard after pasting
+- [ ] **Tab 5** Jaeger on Search
+- [ ] **Tab 6** Temporal: Workflows list, namespace `relayguard`
+- [ ] **Tab 7** Postgres: table list on the left
+- [ ] **Tab 8** AWS console, Ohio, EC2 → Instances filtered to `relayguard`
+- [ ] Optional, for `show.sh`: add the room's IP as an SSH rule ("classroom Dec 7"), then in Terminal B `cd ~/Desktop/SJSU/cmpe273/finalproject273-deploy`, Cmd + a few times, `deploy/k3s/show.sh pods` once
+- [ ] Close DevTools, tab 1 in front at the top
 
-## Part 1: Business problem (Y-Nha, 1 minute)
+## Script: what to click and what to say
 
 The one line to land: **RelayGuard delivers every bank notification exactly once and in order, even when a provider fails, and when it cannot, it parks the message safely for a human, with an AI assistant that suggests the fix.**
 
-Say: "When your bank texts you a fraud alert, that message crosses many systems built by different teams in different languages: the ledger, the fraud engine, a notification service, an SMS company. Any of them can fail. Simple retries make it worse: the same fraud alert three times, 'deposit confirmed' before 'deposit pending', or the alert silently lost. A late or missing fraud alert means the money is gone before the customer can react; duplicates teach customers to ignore alerts and cost money per SMS. Each tool guarantees one hop. RelayGuard guarantees the whole path, from the bank's event to the customer's phone, and we prove it with failure tests. Let us show you."
+### Y-Nha: Beats 1–4 (the product)
 
-## Parts 2 and 3: Live demo (about 6 minutes)
+**Opening, the business problem (30 seconds).** "When your bank texts you a fraud alert, that message crosses many systems built by different teams: the ledger, the fraud engine, a notification service, an SMS company. Any of them can fail, and simple retries make it worse: the same alert three times, 'deposit confirmed' before 'deposit pending', or the alert silently lost. Each tool guarantees one hop. RelayGuard guarantees the whole path, and we prove it. Let us show you, live on AWS at a public URL."
 
-| # | Screen | Do | Say |
-| --- | --- | --- | --- |
-| 1 | Tab 1, top | Point at the headline and relay animation | "A bank's app asks us to notify a customer. The message goes into a safe queue, a worker sends it in order, and if the main SMS provider fails we switch to a backup. This is live on AWS at a public URL." |
-| 2 | Tab 1 | Wait for the amber failover scene (every 20 s) | "That is the failover: main provider down, backup takes over, still delivered once." |
-| 3 | Tab 1, four cards | 0 lost, 0 duplicates, 0 out of order, then latency | "An independent checker, the Oracle, plays the provider and counts every message. Our speed target is not met yet: p99 is about 7.6 s against 2 s, and we will explain why." |
-| 4 | Tabs 2 and 3 | Say the Iggy **relayguard** message count and the Kafka **notifications.requested** count aloud | "Messages enter through Apache Iggy, our intake queue, then move to Apache Kafka, our event log. Remember these two numbers." |
-| 5 | Tab 1, Try it yourself | Point at **Delivered** and **Blocked at the door**, click **Send test messages** | "This sends 3 new notifications through the whole system, then the same 3 again, like a bank app retrying after a timeout." |
-| 6 | Tab 1 | Delivered +3, Blocked at the door +3 | "The repeats have the same message IDs, so RelayGuard refuses them at the door. No customer gets the same text twice." |
-| 7 | Tabs 2 and 3 | Refresh: Iggy **+6**, Kafka **+3** | "Iggy received all six, because the bank really sent six. Kafka only got three: our ingest bridge checked each message ID against the database and dropped the repeats before they reached delivery." |
-| 8 | Tab 1, Needs attention | Red badge, scroll to **Needs attention** | "When every provider fails, we do not drop the message. It waits here with its full history until a person decides. This public page is read-only; operators sign in to a separate console." |
-| 9 | Tab 4 | Point at the URL. **Ask AI** on `d7aecc65` | "This is the operator console, also public, but every request needs an operator token. Gemini reads the failure history and suggests a fix, for a fraction of a cent, within a daily budget." |
-| 10 | Tab 4 | Suggestion says **Replay** → **Approve** → leaves Needs attention, Delivered +1. Anything else: read its reason, go to 11 | "Every provider was briefly down, so the AI suggests sending it again. A human approved it, and it was delivered once, with the same message ID, so it can never double-send." |
-| 11 | Tab 4 | **Ask AI** on `3740205e` | "Here the provider refused the message, so the AI says escalate, not retry. It never acts on its own; every action is in the audit log." |
-| 12 | Tab 4 | Close | "Exactly once, in order, nothing lost, and a human stays in control." |
+**Beat 1. What RelayGuard promises (tab 1, top)**
 
-Measured on Dec 7: one click adds 6 messages to Iggy and 3 to Kafka.
+1. Point at the headline and the relay animation. Say: "A bank's app asks us to notify a customer. The message goes into a safe queue, a worker sends it in order, and if the main SMS provider fails we switch to a backup."
+2. Wait for the amber failover scene (every 20 seconds). Say: "That is the failover: main provider down, backup takes over, still delivered once." It is labelled as an illustration; real deliveries are the teal pulses.
+3. Point at the three cards: 0 lost, 0 duplicates, 0 out of order. Say: "These come from an independent checker, the Oracle, which plays the provider and counts every message."
+4. Be honest about the fourth card: "Our speed target is not met yet. p99 is about 7.6 seconds against a 2-second target, and we know why."
 
-## Part 4: Architecture and why we chose it (Y-Nha, 3 minutes)
+**Beat 2. Real traffic and duplicate protection, one click (tabs 1, 2, 3)**
+
+1. Tabs 2 and 3: say the Iggy **relayguard** message count and the Kafka **notifications.requested** count aloud. Say: "Messages enter through Apache Iggy, our intake queue, then move to Apache Kafka, our event log. Remember these two numbers."
+2. Tab 1, **Try it yourself**: point at **Delivered** and **Blocked at the door**, click **Send test messages**. Say: "That sends 3 brand-new notifications through the whole system, then the same 3 again, like a bank app retrying after a timeout."
+3. **Delivered** goes up by 3, **Blocked at the door** goes up by 3. Say: "The repeats have the same message IDs, so RelayGuard refuses them at the door. No customer gets the same text twice."
+4. Refresh tabs 2 and 3: Iggy **+6**, Kafka **+3**. Say: "Iggy received all six, because the bank really sent six. Kafka only got three: our ingest bridge checked each message ID against the database and dropped the repeats before they reached delivery." (Measured Dec 7.)
+
+**Beat 3. Nothing is lost (tab 1)**
+
+1. Point at the red badge **N waiting for a human** and scroll to **Needs attention**.
+2. Say: "When every provider fails, we do not drop the message. It waits here, with its full history, until a person decides."
+3. Say: "This public page is read-only. Operators use a separate console that is also public but needs an operator token on every request."
+4. Switch to tab 4 (operator.relayguard.duckdns.org).
+
+**Beat 4. AI assistant and human approval (tab 4)**
+
+1. In **Needs attention**, click **Ask AI** on **d7aecc65** (see "Which failed message to use").
+2. **AI assistant suggestions** should say **Replay**. Say: "Gemini read the failure history. Every provider was briefly down and a deposit never expires, so it suggests sending it again. It costs a fraction of a cent, and there is a daily budget." If it says anything else, read its reason aloud and go to step 4.
+3. Click **Approve**. The message leaves Needs attention and **Delivered** goes up by 1. Say: "A human approved it, and it was delivered once, with the same message ID, so it can never double-send."
+4. Click **Ask AI** on **3740205e**. Say: "Here the provider actively refused it, so the AI says escalate, not retry. It never acts on its own; a human approves every action, and it is all in the audit log."
+5. Close: "Exactly once, in order, nothing lost, and a human stays in control."
+6. Hand over: "Pooja will show you what's behind this. Pooja?"
+
+### Pooja: Beats 5–8 (what is behind it)
+
+**Beat 5. The trace of the message Y-Nha just approved (tab 5, Jaeger)**
+
+1. **Service** `delivery-worker`, **Tags** `relayguard.account_id=lg-park1206-0002` → **Find Traces** → open the top trace. If nothing shows, set **Lookback** to Last 2 days; if still nothing, use the normal trace: **Service** `ingest-bridge` → newest (the Beat 2 click).
+2. Point at the spans in order: delivery.attempt sms_primary (error) → sms_secondary (error) → push (error) → delivery.dead_letter.
+3. Say: "This is the trace of the message Y-Nha just approved. You can see the failover in order: main SMS failed, backup SMS failed, push failed, and only then was it parked for a human. One message, one trace, across services in Go, Ruby and Python. We record the message ID and the provider, never the phone number or the text."
+
+**Beat 6. What runs where, and how order is kept (tabs 3, 6, 7)**
+
+1. Tab 6, Temporal. Say: "Everything runs on one AWS server under k3s, a lightweight Kubernetes. Each customer account gets one Temporal workflow, like this `AccountWorkflow`. It delivers that customer's messages strictly in order, and if a worker crashes, Temporal resumes it exactly where it stopped." Click one workflow to show its event history if time allows.
+2. Tab 3, Kafka → **Consumers**. Say: "The topic has 6 partitions shared by 2 workers. All of one customer's messages go to the same partition, so they stay in order. Lag 0 means nothing is waiting. If one worker dies, the other takes over its partitions."
+3. Tab 7, Postgres → `ops_audit` (sort newest first). Say: "And this is the database: here is the approval Y-Nha just made, with her name, recorded in the audit log. Every message ID that came in is in `ingested_events`, which is what blocks repeats."
+4. If asked: these pages are read-only. Kafka UI is in read-only mode, Temporal UI has write actions disabled, and Postgres is a SELECT-only user.
+
+**Beat 7. How we know the numbers are true**
+
+1. Optional, needs the SSH rule: Terminal B `deploy/k3s/show.sh oracle`, point at the first three rows. Without SSH, point back at the cards on tab 1.
+2. Say: "The Oracle plays the SMS provider and grades every run: 0 missing, 0 delivered twice, 0 out of order. We also break the system on purpose with nine failure tests: Toxiproxy cuts or slows the providers, we kill workers mid-send, we resend a thousand duplicates. Seven of nine pass, and every correctness check passes in every test. The two failures are throughput, which is the latency Y-Nha mentioned."
+
+| Test | What we break | Result (Dec 3) |
+| --- | --- | --- |
+| T0 | Nothing, steady load | Correct, but p99 too slow: **FAIL** |
+| T1 | Main SMS adapter stopped 5 min | Cleared 42 s after restart: PASS |
+| T2 | `kill -9` the worker mid-send | 0 lost, 0 duplicates: PASS |
+| T3 | Re-send 1,000 with the same IDs | 2,000 sends → 1,000 deliveries: PASS |
+| T4 | Message N fails twice | In order: PASS |
+| T5 | Poison message | Parked, replay once, second replay refused: PASS |
+| T6 | Toxiproxy cuts main SMS 45 s | Failover 0.44 s, 0 lost: PASS |
+| T7 | 10× burst 2 min | 3,484 of 25,200 in the window: **FAIL** |
+| T8 | Provider hangs | Overflow refused in 0.17 s: PASS |
+
+**Beat 8. The server, its firewall and security hardening (tab 8, AWS console)**
+
+1. Click the **relayguard-273** instance. Say: "Here's the server: one EC2 machine in Ohio, 2 CPUs and 8 GB, about $2.40 a day, with a fixed IP address, so our domain and every subdomain always point here."
+2. **Security** tab → **relayguard-273-sg** → **Inbound rules**. Point at the **Port** column only; do not zoom into **Source** (it shows our home IPs). Say: "This is its firewall. Only three ports are open: 80 and 443 for the websites, and 22 for SSH, which only accepts our own addresses. Kafka, Iggy, Postgres and Temporal have no door of their own; the only way in is HTTPS through one front door, Traefik."
+3. Say: "Every screen you saw is public, as the course requires, but each one is locked down: the public site is read-only, the operator console needs a token on every request and audits every action, and the Kafka, Iggy, Temporal and Postgres viewers are read-only. HTTPS everywhere, secrets never in Git, containers without extra privileges, and no phone numbers or message text in traces or in what the AI sees."
+4. Honest limit: "It is one server, so not highly available yet; in production the operator console would also sit behind single sign-on or a VPN."
+5. Only if time is left: `deploy/k3s/show.sh deploy` (15 Deployments + 4 StatefulSets ready, volumes, certificate, load).
+6. Hand over: "That's the live system. Aaron will take you through the design."
+
+Never click IAM, Billing, Key pairs or Edit inbound rules on screen.
+
+Security hardening, for the slide or Q&A (it is graded):
+
+| Layer | What we did |
+| --- | --- |
+| Network | Only 80/443 public, SSH from allow-listed IPs; data stores, adapters and the Oracle cluster-internal only |
+| Transport | HTTPS everywhere, auto-renewing Let's Encrypt certificates, HTTP redirected to HTTPS |
+| Public site | Read-only (replay, kill switch, approval return 403); test button limited to 3 messages per 30 s |
+| Operator console | Operator token on every request, reads included; 20 replays a day cap; every action audited by name |
+| Data viewers | Kafka UI read-only mode; Iggy `viewer` user with read-only permissions; Temporal UI with write actions disabled; Postgres viewer as a SELECT-only role (read-only transactions, 5 s query timeout) plus pgweb read-only mode |
+| Containers | Console pods non-root with read-only file system; privilege escalation blocked; Linux capabilities dropped where the image allows |
+| Secrets | Kubernetes secrets on the server, never in Git; scripts copy them to the clipboard without printing |
+| Privacy | Traces and the AI never see phone numbers or message text |
+| AI | Suggests only, strict schema, rules override (expired → discard), no tools, daily budget, rule-based fallback |
+
+### Aaron: design and why we chose each piece (about 3 minutes)
 
 One message's path:
 
@@ -101,54 +177,6 @@ Why we chose what we use (say 4–5 rows; keep the rest for Q&A):
 | Gemini, human approves | Faster triage; cheap, strict JSON; a human stays accountable | Fully automatic AI actions |
 | k3s on one EC2 server | Real Kubernetes for about $2.40 a day; same manifests scale to EKS | EKS (~$73/month control plane), ECS (AWS-specific), Lambda (our consumers run all the time) |
 
-**Jaeger trace (Aaron, suggested, 1 minute).** Tab 5: Service `ingest-bridge` → **Find Traces** → newest (the step 5 click): bridge.process → worker.handoff → delivery.attempt sms_primary → POST /send → POST /sms. Say: "One message, one trace, across five services in Go, Ruby and Python. The provider call takes milliseconds; the time is spent queueing in the bridge and our Temporal dev server, which is why p99 misses 2 seconds." Click **delivery.attempt** → **Tags**: "Message ID and provider, never the phone number or text." Failover trace for `d7aecc65`: Service `delivery-worker`, Tags `relayguard.account_id=lg-park1206-0002`, Lookback **Last 2 days**.
-
-## Part 5: Failure testing (Pooja, 1.5 minutes)
-
-Say: "We break it on purpose. A load generator plays the bank. Toxiproxy sits on the wires to the providers and cuts or slows them on command. The Oracle plays the SMS company and the phone, and grades every run: nothing lost, no duplicates, in order, fast enough, nothing late. Nine tests."
-
-| Test | What we break | Result (Dec 3) |
-| --- | --- | --- |
-| T0 | Nothing, steady load | Correct, but p99 too slow: **FAIL** |
-| T1 | Main SMS adapter stopped 5 min | Cleared 42 s after restart: PASS |
-| T2 | `kill -9` the worker mid-send | 0 lost, 0 duplicates: PASS |
-| T3 | Re-send 1,000 with the same IDs | 2,000 sends → 1,000 deliveries: PASS |
-| T4 | Message N fails twice | In order: PASS |
-| T5 | Poison message | Parked, replay once, second replay refused: PASS |
-| T6 | Toxiproxy cuts main SMS 45 s | Failover 0.44 s, 0 lost: PASS |
-| T7 | 10× burst 2 min | 3,484 of 25,200 in the window: **FAIL** |
-| T8 | Provider hangs | Overflow refused in 0.17 s: PASS |
-
-Say: "Seven of nine pass. Every correctness check passes in every test. The two failures are throughput: the bridge forwards about 30 messages a second and our Temporal dev server about 10. The fix is batching the bridge and a production Temporal cluster."
-
-## Part 6: Cloud deployment and security hardening (Pooja, 2.5 minutes)
-
-| # | Click (tab 6) | Point at | Say |
-| --- | --- | --- | --- |
-| A1 | Instances, filtered to `relayguard` | relayguard-273, Running | "This is our server on AWS. Everything you just saw runs here." |
-| A2 | Instance ID | m7i-flex.large, us-east-2, Elastic IP | "One EC2 machine, 2 CPUs and 8 GB, in Ohio, about $2.40 a day. The Elastic IP never changes, so our domain and its subdomains always point here." |
-| B1 | Security → relayguard-273-sg → Inbound rules | 80/443 from anywhere; 22 from a few /32 | "Only three doors. 80 and 443 are the website; 22 is SSH and only accepts our own addresses." |
-| B2 | Nothing | | "Kafka, Iggy, Postgres and Temporal have no door of their own. The only way in is HTTPS through one front door, Traefik, and each public page has its own protection." |
-
-Careful: the SSH rows show home and hotspot IPs. Point at **Port**, do not zoom into **Source**. Never click IAM, Billing, Key pairs or Edit inbound rules on screen.
-
-Security hardening (say it; it is graded):
-
-| Layer | What we did |
-| --- | --- |
-| Network | Only 80/443 public, SSH from allow-listed IPs; data stores, adapters and the Oracle cluster-internal only |
-| Transport | HTTPS everywhere, auto-renewing Let's Encrypt certificates, HTTP redirected to HTTPS |
-| Public site | Read-only (replay, kill switch, approval return 403); test button limited to 3 messages per 30 s |
-| Operator console | Operator token on every request, reads included; 20 replays a day cap; every action audited by name |
-| Data viewers | Kafka UI read-only mode; Iggy `viewer` user with read-only permissions; Temporal UI with write actions disabled; Postgres viewer as a SELECT-only role (read-only transactions, 5 s query timeout) plus pgweb read-only mode |
-| Containers | Console pods non-root with read-only file system; privilege escalation blocked, Linux capabilities dropped |
-| Secrets | Kubernetes secrets on the server, never in Git; scripts copy them to the clipboard without printing |
-| Privacy | Traces and the AI never see phone numbers or message text |
-| AI | Suggests only, strict schema, rules override (expired → discard), no tools, daily budget, rule-based fallback |
-
-Honest limit: "One server, so not highly available yet. Next: more nodes, replicated Kafka, a managed database; in production the operator console would also sit behind single sign-on or a VPN."
-
-Optional: `deploy/k3s/show.sh deploy` (node, 15 Deployments + 4 StatefulSets ready, volumes, certificate, load).
 
 ## Which failed message to use
 
@@ -156,10 +184,10 @@ Five test messages are parked as of Dec 7 morning. Use each once; in practice, s
 
 | Message ID starts | What happened | Gemini's likely answer | Use it for |
 | --- | --- | --- | --- |
-| `d7aecc65` | Deposit, Dec 6 evening: every provider cut for 20 seconds; never expires | Replay | Steps 9–10 |
+| `d7aecc65` | Deposit, Dec 6 evening: every provider cut for 20 seconds; never expires | Replay | Beat 4, steps 1–3; Beat 5 trace |
 | `f90f4821`, `ec6e163e` | Same outage, one customer (messages 1 and 2) | Replay | Spares; replay `f90f4821` first |
 | `d06714fe` | Providers unavailable, then email said invalid request | Discard (expired) | Spare: shows a Discard |
-| `3740205e` | Every provider permanently refused it | Escalate | Step 11 |
+| `3740205e` | Every provider permanently refused it | Escalate | Beat 4, step 4 |
 
 Approving a Replay sends the message once. Approving Discard removes it without sending. Approving Escalate only records the decision.
 
@@ -167,11 +195,12 @@ Approving a Replay sends the message once. Approving Discard removes it without 
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| Operator tab: **unauthorized** or empty | Page reloaded or clipboard held something else | `deploy/k3s/copy-token.sh`, paste, **Connect** |
-| Iggy page back at sign-in | Session expired | `deploy/k3s/copy-token.sh iggy`, sign in as `viewer` |
+| Operator tab: **unauthorized** or empty | Page reloaded (the token lives only in the page) | Paste the token from the note again, **Connect** |
+| Iggy page back at sign-in | Session expired | Sign in as `viewer` with the password from the note |
 | Kafka count did not change | Not refreshed yet, or the click is still cooling down | Refresh after 5–10 s; Iggy updates first |
 | **Ask AI** source is not "model" | Gemini slow or down; rule-based fallback answered | "If the AI provider is down, a rule-based fallback still gives a safe suggestion" |
-| `copy-token.sh` / `show.sh` hang | Network blocks SSH | Hotspot, or add the room's IP; the websites still work |
+| `show.sh` hangs | Network blocks SSH | Skip it: every beat has a browser alternative; or hotspot / add the room's IP |
+| This laptop fails | | Any teammate's laptop: open the URLs, use the logins note; no SSH key needed |
 | Public site does not load | Wi-Fi | Hotspot |
 | Last resort for the operator console | operator.* unreachable | `deploy/k3s/operator-console.sh` → http://localhost:3001 (localhost does not meet the rules; say so) |
 
@@ -181,10 +210,10 @@ If the professor names a person, that person answers first.
 
 | Topic | Answers first |
 | --- | --- |
-| Producers, Iggy, ingest bridge, Kafka, Temporal workflow, DLQ agent and prompts | Y-Nha |
+| Producers, Iggy, ingest bridge, Kafka, Temporal workflow, DLQ agent and prompts, the product demo | Y-Nha |
 | Adapters, Oracle, Toxiproxy, T0–T8, tracing setup, AWS, security, Kafka/Iggy/Temporal/Postgres viewers | Pooja |
 | Ops Console screens and design | Katherine |
-| Jaeger traces and verification, Instana | Aaron |
+| Use cases, design choices, Jaeger traces and verification, Instana | Aaron |
 
 | Question | Short answer |
 | --- | --- |
@@ -202,9 +231,10 @@ Show-me commands (Terminal B; nothing secret is printed): `deploy/k3s/show.sh or
 
 ## Safety rules and after the demo
 
-**Never on screen:** the operator token, the Iggy password (do not click the eye icon), the SSH key file, the Gemini key, AWS IAM/Billing/Key pairs, or the DevTools Network tab.
+**Never on screen:** the operator token, the Iggy password (do not click the eye icon), the logins note, the SSH key file, the Gemini key, AWS IAM/Billing/Key pairs, or the DevTools Network tab.
 
 - [ ] Stop `caffeinate` (Ctrl-C)
-- [ ] Remove the "classroom Dec 7" SSH rule
+- [ ] Remove the "classroom Dec 7" SSH rule, if you added one
+- [ ] Rotate the operator token and the Iggy viewer password (they were shared in notes)
 - [ ] Tell the team the parked messages were used, so fresh ones can be made for the report video
 - [ ] Artifacts due December 14; decide whether to keep the EC2 server running (about $2.40 a day) until grading
