@@ -1,4 +1,4 @@
-"""Internal-only, fixed three-event smoke trigger used by the public console."""
+"""Internal-only, fixed smoke trigger used by the public console: 3 new events, then the same 3 again."""
 from __future__ import annotations
 
 import json
@@ -6,6 +6,7 @@ import math
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,18 +16,29 @@ COOLDOWN_SECONDS = 30
 RUN_TIMEOUT_SECONDS = 30
 
 
-def command(target):
+def command(target, out=None):
     if target not in ("adapter", "iggy"):
         raise ValueError("DEMO_TARGET must be adapter or iggy")
     # All traffic parameters are fixed. Network credentials and destinations come
     # only from deployment environment variables, never from the HTTP request.
-    return [sys.executable, "-m", "loadgen", "run", "--target", target,
-            "--phase", "3s@1", "--accounts", "3", "--mix", "deposit=1",
-            "--seed", "273", "--max-attempts", "1"]
+    # No --seed: every click gets new event IDs, so it is delivered as new traffic
+    # (a fixed seed made every click after the first a refused duplicate).
+    args = [sys.executable, "-m", "loadgen", "run", "--target", target,
+            "--phase", "3s@1", "--accounts", "3", "--mix", "deposit=1", "--max-attempts", "1"]
+    return args + ["--out", out] if out else args
 
 
-def run_smoke(target):
-    result = subprocess.run(command(target), capture_output=True, text=True,
+def repeat_command(target, src):
+    # The same 3 event IDs again with a new send time, like an app retrying later.
+    # Ingest refuses them (event_id_conflict), which the console shows as
+    # "Blocked at the door". Not registered with the oracle: nothing new to expect.
+    command(target)
+    return [sys.executable, "-m", "loadgen", "replay", "--target", target, "--from", src,
+            "--fresh-timestamps", "--max-attempts", "1", "--oracle", ""]
+
+
+def _summary(args):
+    result = subprocess.run(args, capture_output=True, text=True,
                             timeout=RUN_TIMEOUT_SECONDS, check=False)
     if result.returncode != 0:
         raise RuntimeError("smoke_test_failed")
@@ -37,10 +49,18 @@ def run_smoke(target):
         raise RuntimeError("invalid_smoke_result") from None
     if events != MAX_EVENTS:
         raise RuntimeError("unexpected_event_count")
+    return summary
+
+
+def run_smoke(target):
+    with tempfile.TemporaryDirectory(prefix="demo-") as tmp:
+        sent = os.path.join(tmp, "events.jsonl")
+        summary = _summary(command(target, sent))
+        repeated = _summary(repeat_command(target, sent))["events"]
     # Do not expose subprocess stderr, credentials, generated bodies or recipients.
     sink = summary.get("sink", {})
-    return {"events": events, "accepted": sink.get("accepted", 0),
-            "acked": sink.get("acked", 0), "target": target}
+    return {"events": summary["events"], "accepted": sink.get("accepted", 0),
+            "acked": sink.get("acked", 0), "repeated": repeated, "target": target}
 
 
 class Trigger:

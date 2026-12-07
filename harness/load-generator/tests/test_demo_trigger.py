@@ -6,7 +6,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from demo_trigger import Trigger, command, handler, run_smoke, ThreadingHTTPServer
+from demo_trigger import Trigger, command, handler, repeat_command, run_smoke, ThreadingHTTPServer
 
 
 class DemoTriggerTests(unittest.TestCase):
@@ -16,8 +16,16 @@ class DemoTriggerTests(unittest.TestCase):
             self.assertIn("3s@1", args)
             self.assertEqual(args[args.index("--accounts") + 1], "3")
             self.assertNotIn("--reset-oracle", args)
+            self.assertNotIn("--seed", args)  # new event IDs on every click
+            self.assertEqual(command(target, "/tmp/x.jsonl")[-2:], ["--out", "/tmp/x.jsonl"])
+            repeat = repeat_command(target, "/tmp/x.jsonl")
+            self.assertEqual(repeat[3], "replay")
+            self.assertIn("--fresh-timestamps", repeat)
+            self.assertEqual(repeat[repeat.index("--oracle") + 1], "")
         with self.assertRaises(ValueError):
             command("arbitrary-command")
+        with self.assertRaises(ValueError):
+            repeat_command("arbitrary-command", "/tmp/x.jsonl")
 
     def test_concurrent_runs_and_cooldown(self):
         release = threading.Event()
@@ -51,7 +59,10 @@ class DemoTriggerTests(unittest.TestCase):
                 [], 0, json.dumps({"summary": {"events": 3, "body": "secret",
                 "sink": {"accepted": 3, "recipient": "secret"}}}), "secret")) as run:
             result = run_smoke("adapter")
-            self.assertEqual(result, {"events": 3, "accepted": 3, "acked": 0, "target": "adapter"})
+            self.assertEqual(result, {"events": 3, "accepted": 3, "acked": 0, "repeated": 3, "target": "adapter"})
+            self.assertEqual(run.call_count, 2)  # the new events, then the same events again
+            first, second = (c.args[0] for c in run.call_args_list)
+            self.assertEqual(second[second.index("--from") + 1], first[first.index("--out") + 1])
             self.assertEqual(run.call_args.kwargs["timeout"], 30)
             self.assertNotIn("shell", run.call_args.kwargs)
 
