@@ -8,6 +8,7 @@ Everything below runs from one laptop: the public site in one browser tab, the o
 
 **30 minutes before**
 
+- [ ] **First, let this network through the SSH door.** The server only accepts SSH from approved internet addresses, and the classroom Wi-Fi or hotspot gives you a new one. AWS console: EC2 → Instances → relayguard-273 → **Security** tab → security group → **Edit inbound rules** → **Add rule**: Type **SSH**, Source **My IP** → **Save rules**. Keep the existing SSH rules. Without this, the operator console, `copy-token.sh` and `show.sh` time out (the public site still works).
 - [ ] Laptop on power; run `caffeinate -dims` in a spare terminal so the Mac does not sleep and drop the tunnel
 - [ ] Run `omz update` once, so the oh-my-zsh prompt does not eat the first letter of your next command
 - [ ] Open https://relayguard.duckdns.org and check the top pill says "All systems delivering" or "N messages need attention"
