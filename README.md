@@ -27,7 +27,7 @@ RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) 
 | **Repository** | https://github.com/SJSU-CMPE-273-Project/cmpe-273-project |
 | **Project board** | [RelayGuard Sprint Board](https://github.com/orgs/SJSU-CMPE-273-Project/projects/1): every issue with its lane, sprint and status (Todo, In Progress, Done) |
 | **Work tracking** | GitHub [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) (one per task, labelled `lane-1` … `lane-4` or `team`) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones) (one per sprint). See [How we work](#how-we-work) |
-| **Live demo** | https://relayguard.duckdns.org (Ops Console, read-only) and [/jaeger](https://relayguard.duckdns.org/jaeger) (traces). One AWS EC2 server running k3s ([#60][pr60]); runbook in [`deploy/k3s/README.md`](deploy/k3s/README.md), demo script in [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
+| **Live demo** | **Public (anyone):** https://relayguard.duckdns.org (Ops Console, read-only) · [/jaeger](https://relayguard.duckdns.org/jaeger) (traces). **Private (operator):** http://localhost:3001 after running `deploy/k3s/operator-console.sh` (SSH tunnel + operator token; replay, kill switch, Ask AI, approve). **Local (Docker Compose):** see [Run it locally](#run-it-locally). One AWS EC2 server running k3s ([#60][pr60]); runbook in [`deploy/k3s/README.md`](deploy/k3s/README.md), demo script in [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
 | **Stack** | Apache Iggy, Apache Kafka, Temporal, PostgreSQL, Protobuf; services in Go, Java, Python, Ruby, Node.js and TypeScript/React; Toxiproxy for fault injection; OpenTelemetry + Jaeger for tracing |
 | **Main claim** | One idempotency key from source event to provider call, plus one durable Temporal workflow per account, gives exactly-once, in-order delivery through crashes, replays and outages |
 
@@ -113,9 +113,14 @@ make topics             # lists the notifications.* Kafka topics
 
 | UI | URL |
 |---|---|
+| Ops Console (operator actions allowed from this machine, no token needed) | http://localhost:18084 |
+| Oracle report, the five checks (harness profile: started by the failure tests, or `docker compose --profile harness up -d oracle`) | http://localhost:18080/report?format=text |
 | Temporal (namespace `relayguard`) | http://localhost:8233 |
 | Jaeger tracing (after `make up-obs`) | http://localhost:16686 |
-| Toxiproxy API | http://localhost:8474 |
+| Toxiproxy API | http://localhost:8474/proxies |
+| Iggy HTTP API | http://localhost:3000 |
+
+Deployed vs local: the public site and `/jaeger` are on AWS; the operator console is the AWS one reached through an SSH tunnel at `localhost:3001`; the table above is your own Docker Compose stack.
 
 Run the failure tests (results land in `docs/results/<timestamp>/` with a `summary.md`):
 
