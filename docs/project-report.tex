@@ -1,288 +1,1021 @@
-\documentclass[conference]{IEEEtran}
-\IEEEoverridecommandlockouts
-% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
-\usepackage{cite}
-\usepackage{amsmath,amssymb,amsfonts}
-\usepackage{algorithmic}
-\usepackage{graphicx}
-\usepackage{textcomp}
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
 \usepackage{xcolor}
-\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
-    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{longtable,booktabs,array}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+\ifLuaTeX
+  \usepackage{luacolor}
+  \usepackage[soul]{lua-ul}
+\else
+  \usepackage{soul}
+\fi
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\author{}
+\date{}
+
 \begin{document}
 
-\title{Conference Paper Title*\\
-{\footnotesize \textsuperscript{*}Note: Sub-titles are not captured in Xplore and
-should not be used}
-\thanks{Identify applicable funding agency here. If none, delete this.}
-}
+\section{RelayGuard: End-to-End Exactly-Once, Ordered Alert Delivery for
+Polyglot Enterprise
+Systems}\label{relayguard-end-to-end-exactly-once-ordered-alert-delivery-for-polyglot-enterprise-systems}
 
-\author{\IEEEauthorblockN{1\textsuperscript{st} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
-\and
-\IEEEauthorblockN{2\textsuperscript{nd} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
-\and
-\IEEEauthorblockN{3\textsuperscript{rd} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
-\and
-\IEEEauthorblockN{4\textsuperscript{th} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
-\and
-\IEEEauthorblockN{5\textsuperscript{th} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
-\and
-\IEEEauthorblockN{6\textsuperscript{th} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
-}
+Y-Nha Nguyen, Pooja Singh , Katherine Li, Aaron Jiang
 
-\maketitle
+MS Software Engineering, Department of Computer Engineering, San José
+State University, San José, CA, USA
 
-\begin{abstract}
-This document is a model and instructions for \LaTeX.
-This and the IEEEtran.cls file define the components of your paper [title, text, heads, etc.]. *CRITICAL: Do Not Use Symbols, Special Characters, Footnotes, 
-or Math in Paper Title or Abstract.
-\end{abstract}
+\section{Abstract}\label{abstract}
 
-\begin{IEEEkeywords}
-component, formatting, style, styling, insert
-\end{IEEEkeywords}
+The bank sends its customers critical notifications like fraud alerts,
+deposit confirmations, and one-time passcodes. Every alert traverses
+multiple hops across code bases built by separate teams in separate
+languages, where each hop may fail. Naively retrying causes duplicates,
+out-of-order delivery, and dropped alerts. RelayGuard is a
+notification-delivery service that provides end-to-end guarantee of the
+whole path from the source event to the provider call, not just one hop.
+There is only one idempotency key for the whole path---the event ID
+produced by the producer---and only one durable Temporal workflow
+delivers messages for the account in strict order. On top of that
+foundation, the system implements exponential backoff with jitter,
+per-provider circuit breaker, failover from the primary SMS provider to
+the secondary one and then to push/email channel, dead-letter queue with
+complete attempt history, and an LLM-assisted assistant for proposing
+actions on the dead lettered messages while human is approving every
+action. Nine scripted failure-test scenarios and an independent oracle
+validate every run. Over all runs, the oracle reported zero duplicates
+and zero order violations for every account despite worker failures,
+replay, provider failures, and tenfold bursts. Recovery requirements
+were met. There are two missed requirements honestly---p99 latency
+requirement of 2 seconds at normal load was not met, and there is no
+tenfold burst drain within the test window. The system is deployed in a
+single-node Kubernetes cluster on AWS.
 
-\section{Introduction}
-This document is a model and instructions for \LaTeX.
-Please observe the conference page limits. 
+Index Terms--- exactly-once delivery, idempotency, durable workflows,
+Temporal, Kafka, dead-letter queue, chaos testing, human-in-the-loop AI
 
-\section{Ease of Use}
+\section{I. Introduction}\label{i.-introduction}
 
-\subsection{Maintaining the Integrity of the Specifications}
+A fraud alert is only useful if it arrives once, in order and in time.
+In a bank the alert's path crosses many owners: a core ledger (often
+Java) emits a transaction event, a fraud engine (often Python) scores
+it, an authentication service issues a one-time code, a notification
+service formats the message, and an external SMS provider delivers it.
+Any hop can fail. Providers go down, consumers crash in the middle of a
+send, and networks partition for minutes.
 
-The IEEEtran class file is used to format your paper and style the text. All margins, 
-column widths, line spaces, and text fonts are prescribed; please do not 
-alter them. You may note peculiarities. For example, the head margin
-measures proportionately more than is customary. This measurement 
-and others are deliberate, using specifications that anticipate your paper 
-as one part of the entire proceedings, and not as an independent document. 
-Please do not revise any of the current designations.
+Retries are the usual answer, and they create new failures. A retry
+after an ambiguous timeout can send the same alert three times. A
+retried ``deposit pending'' can arrive after ``deposit confirmed''. A
+retry loop that gives up drops the alert without a trace. Customers
+learn to ignore repeated alerts, or never see the one that mattered.
 
-\section{Prepare Your Paper Before Styling}
-Before you begin to format your paper, first write and save the content as a 
-separate text file. Complete all content and organizational editing before 
-formatting. Please note sections \ref{AA}--\ref{SCM} below for more information on 
-proofreading, spelling and grammar.
+Existing building blocks each guarantee one hop: Kafka keeps the event
+durable {[}1{]}, a worker retries its HTTP call, and the provider
+retries to the handset. RelayGuard instead defines the guarantee end to
+end and checks it per hop:
 
-Keep your text and graphic files separate until after the text has been 
-formatted and styled. Do not number text heads---{\LaTeX} will do that 
-for you.
-
-\subsection{Abbreviations and Acronyms}\label{AA}
-Define abbreviations and acronyms the first time they are used in the text, 
-even after they have been defined in the abstract. Abbreviations such as 
-IEEE, SI, MKS, CGS, ac, dc, and rms do not have to be defined. Do not use 
-abbreviations in the title or heads unless they are unavoidable.
-
-\subsection{Units}
 \begin{itemize}
-\item Use either SI (MKS) or CGS as primary units. (SI units are encouraged.) English units may be used as secondary units (in parentheses). An exception would be the use of English units as identifiers in trade, such as ``3.5-inch disk drive''.
-\item Avoid combining SI and CGS units, such as current in amperes and magnetic field in oersteds. This often leads to confusion because equations do not balance dimensionally. If you must use mixed units, clearly state the units for each quantity that you use in an equation.
-\item Do not mix complete spellings and abbreviations of units: ``Wb/m\textsuperscript{2}'' or ``webers per square meter'', not ``webers/m\textsuperscript{2}''. Spell out units when they appear in text: ``. . . a few henries'', not ``. . . a few H''.
-\item Use a zero before decimal points: ``0.25'', not ``.25''. Use ``cm\textsuperscript{3}'', not ``cc''.)
+\item
+  \textbf{No loss:} every event is delivered, expired (one-time codes
+  have a 5-minute time to live, TTL), or held in the dead-letter queue
+  (DLQ).
+\item
+  \textbf{No duplicates:} each event identifier reaches a provider at
+  most once, through retries, crashes and replays.
+\item
+  \textbf{Per-account order:} an account's messages arrive in event
+  order; a failing message for one account does not block other
+  accounts.
+\item
+  \textbf{Safe recovery:} a dead-lettered message can be replayed
+  exactly once, after a human approves it.
 \end{itemize}
 
-\subsection{Equations}
-Number equations consecutively. To make your 
-equations more compact, you may use the solidus (~/~), the exp function, or 
-appropriate exponents. Italicize Roman symbols for quantities and variables, 
-but not Greek symbols. Use a long dash rather than a hyphen for a minus 
-sign. Punctuate equations with commas or periods when they are part of a 
-sentence, as in:
-\begin{equation}
-a+b=\gamma\label{eq}
-\end{equation}
+The contributions of this project are: (1) a polyglot pipeline
+(producers in Java, Python and Ruby; core services in Go; adapters in
+Ruby and Node.js; an operations console in React) joined by one Protobuf
+contract; (2) an end-to-end exactly-once, per-account ordered delivery
+design built from one idempotency key and one Temporal workflow per
+account; (3) a reliability harness whose oracle grades nine failure
+tests (T0--T8) on measured loss, duplicates, order, TTL and latency; (4)
+an AI-assisted DLQ triage workflow in which the model only proposes and
+a human approves; and (5) a public one-node deployment on AWS.
 
-Be sure that the 
-symbols in your equation have been defined before or immediately following 
-the equation. Use ``\eqref{eq}'', not ``Eq.~\eqref{eq}'' or ``equation \eqref{eq}'', except at 
-the beginning of a sentence: ``Equation \eqref{eq} is . . .''
+We followed the Stanford d.school design-thinking stages before writing
+code, using four proxy personas built from public complaints about
+banking alerts rather than live interviews: a mobile banking customer,
+an on-call platform engineer, a fraud-engine developer and a compliance
+analyst. Each persona need maps to a feature and to a failure test.
 
-\subsection{\LaTeX-Specific Advice}
+\section{II. Related Work}\label{ii.-related-work}
 
-Please use ``soft'' (e.g., \verb|\eqref{Eq}|) cross references instead
-of ``hard'' references (e.g., \verb|(1)|). That will make it possible
-to combine sections, add equations, or change the order of figures or
-citations without having to go through the file line by line.
+\textbf{Logs and messaging.} Apache Kafka {[}1{]} provides a durable,
+partitioned log with per-partition order and an idempotent producer;
+Apache Iggy {[}2{]} is a lightweight persistent stream used here as the
+producer-facing ingest buffer. Both are at-least-once at the consumer
+unless the application deduplicates. Enterprise messaging patterns such
+as the idempotent receiver, the dead-letter channel and the message
+store {[}3{]} describe the building blocks we combine.
 
-Please don't use the \verb|{eqnarray}| equation environment. Use
-\verb|{align}| or \verb|{IEEEeqnarray}| instead. The \verb|{eqnarray}|
-environment leaves unsightly spaces around relation symbols.
+\textbf{Idempotency and exactly-once.} Exactly-once delivery over an
+unreliable network is impossible in general; practical systems achieve
+exactly-once \emph{effects} through idempotent operations keyed by a
+stable identifier {[}4{]}, {[}5{]}. RelayGuard applies this end to end:
+the producer's event\_id is the deduplication key at ingest, in the
+delivery ledger and in the provider's Idempotency-Key header.
 
-Please note that the \verb|{subequations}| environment in {\LaTeX}
-will increment the main equation counter even when there are no
-equation numbers displayed. If you forget that, you might write an
-article in which the equation numbers skip from (17) to (20), causing
-the copy editors to wonder if you've discovered a new method of
-counting.
+\textbf{Durable execution and resilience.} Temporal {[}6{]} records
+workflow history so that timers, retries and state survive process
+crashes. We use its entity-workflow pattern (one workflow per account).
+Exponential backoff with jitter {[}7{]} and circuit breakers {[}8{]}
+limit retry storms.
 
-{\BibTeX} does not work by magic. It doesn't get the bibliographic
-data from thin air but from .bib files. If you use {\BibTeX} to produce a
-bibliography you must send the .bib files. 
+\textbf{Testing and SLOs.} Chaos engineering {[}9{]} injects faults into
+running systems to check steady-state behavior; we inject faults with
+Toxiproxy {[}10{]} and container kills, and grade results against
+service level objectives in the style of {[}11{]}.
 
-{\LaTeX} can't read your mind. If you assign the same label to a
-subsubsection and a table, you might find that Table I has been cross
-referenced as Table IV-B3. 
+\section{III. System Design}\label{iii.-system-design}
 
-{\LaTeX} does not have precognitive abilities. If you put a
-\verb|\label| command before the command that updates the counter it's
-supposed to be using, the label will pick up the last counter to be
-cross referenced instead. In particular, a \verb|\label| command
-should not go before the caption of a figure or a table.
+Fig. 1 shows the architecture. Every service exchanges one Protobuf
+message, NotificationRequested, defined in contracts/ with a JSON Schema
+mirror and fixtures for each language. Each event carries a
+producer-assigned event\_id (UUID), an account\_id, a per-account
+sequence number, a priority, the requested channels and, for one-time
+codes, an expiry time.
 
-Do not use \verb|\nonumber| inside the \verb|{array}| environment. It
-will not stop equation numbers inside \verb|{array}| (there won't be
-any anyway) and it might stop a wanted equation number in the
-surrounding equation.
+\includegraphics[width=6.5in,height=2.29167in]{./media/image1.png}
 
-\subsection{Some Common Mistakes}\label{SCM}
-\begin{itemize}
-\item The word ``data'' is plural, not singular.
-\item The subscript for the permeability of vacuum $\mu_{0}$, and other common scientific constants, is zero with subscript formatting, not a lowercase letter ``o''.
-\item In American English, commas, semicolons, periods, question and exclamation marks are located within quotation marks only when a complete thought or name is cited, such as a title or full quotation. When quotation marks are used, instead of a bold or italic typeface, to highlight a word or phrase, punctuation should appear outside of the quotation marks. A parenthetical phrase or statement at the end of a sentence is punctuated outside of the closing parenthesis (like this). (A parenthetical sentence is punctuated within the parentheses.)
-\item A graph within a graph is an ``inset'', not an ``insert''. The word alternatively is preferred to the word ``alternately'' (unless you really mean something that alternates).
-\item Do not use the word ``essentially'' to mean ``approximately'' or ``effectively''.
-\item In your paper title, if the words ``that uses'' can accurately replace the word ``using'', capitalize the ``u''; if not, keep using lower-cased.
-\item Be aware of the different meanings of the homophones ``affect'' and ``effect'', ``complement'' and ``compliment'', ``discreet'' and ``discrete'', ``principal'' and ``principle''.
-\item Do not confuse ``imply'' and ``infer''.
-\item The prefix ``non'' is not a word; it should be joined to the word it modifies, usually without a hyphen.
-\item There is no period after the ``et'' in the Latin abbreviation ``et al.''.
-\item The abbreviation ``i.e.'' means ``that is'', and the abbreviation ``e.g.'' means ``for example''.
-\end{itemize}
-An excellent style manual for science writers is \cite{b7}.
+\emph{Fig. 1. RelayGuard architecture. Solid arrows are the delivery
+path; dashed lines are reads and writes to shared state. The event\_id
+is the deduplication key at every hop. In the test bed the oracle stands
+in for the SMS, push and email providers and checks every delivery. The
+DLQ assistant sees only a masked summary and cannot act; replay is a
+human decision recorded in PostgreSQL and executed by the workers.}
 
-\subsection{Authors and Affiliations}
-\textbf{The class file is designed for, but not limited to, six authors.} A 
-minimum of one author is required for all conference articles. Author names 
-should be listed starting from left to right and then moving down to the 
-next line. This is the author sequence that will be used in future citations 
-and by indexing services. Names should not be listed in columns nor group by 
-affiliation. Please keep your affiliations as succinct as possible (for 
-example, do not differentiate among departments of the same organization).
+\subsection{}\label{section}
 
-\subsection{Identify the Headings}
-Headings, or heads, are organizational devices that guide the reader through 
-your paper. There are two types: component heads and text heads.
+\subsection{A. Hop-by-hop guarantee}\label{a.-hop-by-hop-guarantee}
 
-Component heads identify the different components of your paper and are not 
-topically subordinate to each other. Examples include Acknowledgments and 
-References and, for these, the correct style to use is ``Heading 5''. Use 
-``figure caption'' for your Figure captions, and ``table head'' for your 
-table title. Run-in heads, such as ``Abstract'', will require you to apply a 
-style (in this case, italic) in addition to the style provided by the drop 
-down menu to differentiate the head from the text.
+\textbf{Producer to Iggy.} Producers publish at least once to the Iggy
+stream relayguard/requests (six partitions), assigning event\_id and the
+per-account sequence number.
 
-Text heads organize the topics on a relational, hierarchical basis. For 
-example, the paper title is the primary text head because all subsequent 
-material relates and elaborates on this one topic. If there are two or more 
-sub-topics, the next level head (uppercase Roman numerals) should be used 
-and, conversely, if there are not at least two sub-topics, then no subheads 
-should be introduced.
+\textbf{Iggy to Kafka.} The ingest bridge validates the contract, the
+account partition and expiry fields (a one-time code must expire within
+five minutes), checks a per-producer kill switch, and inserts a pending
+row with a SHA-256 fingerprint of the message. Reusing an event\_id with
+changed content, or an occupied sequence with a different event\_id, is
+rejected and recorded. It then publishes to notifications.requested,
+keyed by account\_id, with Kafka's idempotent producer and all-replica
+acknowledgements, and marks the row published. A crash between Kafka's
+acknowledgement and the database update can produce a second Kafka
+record for the same event\_id; this is an explicit at-least-once
+boundary that the delivery layer absorbs.
 
-\subsection{Figures and Tables}
-\paragraph{Positioning Figures and Tables} Place figures and tables at the top and 
-bottom of columns. Avoid placing them in the middle of columns. Large 
-figures and tables may span across both columns. Figure captions should be 
-below the figures; table heads should appear above the tables. Insert 
-figures and tables after they are cited in the text. Use the abbreviation 
-``Fig.~\ref{fig}'', even at the beginning of a sentence.
+\textbf{Kafka to delivery.} For each record the worker calls Temporal's
+SignalWithStartWorkflow with the account identifier as the workflow
+identifier, and commits the Kafka offset only after Temporal accepts the
+signal. The account workflow sorts buffered signals by sequence, ignores
+duplicate identifiers and sequences, keeps a sequence high-water mark
+across Continue-As-New (every 1,000 messages), and delivers one message
+at a time. Different accounts run in parallel.
 
-\begin{table}[htbp]
-\caption{Table Type Styles}
-\begin{center}
-\begin{tabular}{|c|c|c|c|}
-\hline
-\textbf{Table}&\multicolumn{3}{|c|}{\textbf{Table Column Head}} \\
-\cline{2-4} 
-\textbf{Head} & \textbf{\textit{Table column subhead}}& \textbf{\textit{Subhead}}& \textbf{\textit{Subhead}} \\
-\hline
-copy& More table copy$^{\mathrm{a}}$& &  \\
-\hline
-\multicolumn{4}{l}{$^{\mathrm{a}}$Sample of a Table footnote.}
-\end{tabular}
-\label{tab1}
-\end{center}
-\end{table}
+\textbf{Delivery to provider.} On every retry and every failover target,
+each send carries the Idempotency-Key header set to the original
+event\_id. Before the HTTP call the worker takes a per-event advisory
+lock and commits an attempt reservation; a delivered ledger row skips
+all later sends. The gap between a provider accepting a send and the
+ledger commit is covered by provider-side idempotency on the same key.
 
-\begin{figure}[htbp]
-\centerline{\includegraphics{fig1.png}}
-\caption{Example of a figure caption.}
-\label{fig}
-\end{figure}
+\subsection{B. Delivery and failure
+flow}\label{b.-delivery-and-failure-flow}
 
-Figure Labels: Use 8 point Times New Roman for Figure labels. Use words 
-rather than symbols or abbreviations when writing Figure axis labels to 
-avoid confusing the reader. As an example, write the quantity 
-``Magnetization'', or ``Magnetization, M'', not just ``M''. If including 
-units in the label, present them within parentheses. Do not label axes only 
-with units. In the example, write ``Magnetization (A/m)'' or ``Magnetization 
-\{A[m(1)]\}'', not just ``A/m''. Do not label axes with a ratio of 
-quantities and units. For example, write ``Temperature (K)'', not 
-``Temperature/K''.
+Fig. 2 shows how one message moves through the account workflow. Adapter
+responses are classified: HTTP 200 completes delivery; 400 is a
+permanent rejection and dead-letters the message; 422 moves to the next
+target; 429 waits for Retry-After without consuming the failure budget;
+503 retries with backoff. Retry timers use equal jitter, a random delay
+in {[}\emph{b}/2, \emph{b}{]} with bases of 1, 2, 4, 8, 16 and 32
+seconds (capped), bounded by the remaining TTL. Each target gets at most
+five failures. Each provider has a circuit breaker shared by all
+accounts in a worker: three consecutive availability failures open it
+for 30 seconds, after which one half-open probe is allowed. SMS expands
+to primary then secondary, and push or email is the last channel.
 
-\section*{Acknowledgment}
+An ambiguous outcome (HTTP 504, a transport error after the request was
+sent, or a retried activity after a worker crash) means the provider may
+already have accepted the message. The workflow then pins later retries
+to that provider and key and never fails over, because failing over
+could deliver the message twice.
 
-The preferred spelling of the word ``acknowledgment'' in America is without 
-an ``e'' after the ``g''. Avoid the stilted expression ``one of us (R. B. 
-G.) thanks $\ldots$''. Instead, try ``R. B. G. thanks$\ldots$''. Put sponsor 
-acknowledgments in the unnumbered footnote on the first page.
+\includegraphics[width=6.5in,height=2.86111in]{./media/image2.png}
 
-\section*{References}
+\emph{Fig. 2. Delivery and failure flow for one message in its account
+workflow. Top: normal delivery, retries and failover. Bottom: a message
+that fails permanently or exhausts every channel goes to the DLQ; the
+Gemini assistant proposes an action and a human must approve before a
+single replay with the original idempotency key. Expired one-time codes
+are never delivered late.}
 
-Please number citations consecutively within brackets \cite{b1}. The 
-sentence punctuation follows the bracket \cite{b2}. Refer simply to the reference 
-number, as in \cite{b3}---do not use ``Ref. \cite{b3}'' or ``reference \cite{b3}'' except at 
-the beginning of a sentence: ``Reference \cite{b3} was the first $\ldots$''
+\subsection{C. Dead-letter queue and
+replay}\label{c.-dead-letter-queue-and-replay}
 
-Number footnotes separately in superscripts. Place the actual footnote at 
-the bottom of the column in which it was cited. Do not put footnotes in the 
-abstract or reference list. Use letters for table footnotes.
+When retries are exhausted or a permanent rejection arrives, the worker
+atomically records dead\_lettered with the original Protobuf payload in
+dead\_letters, then publishes a DeadLetter message to notifications.dlq,
+keyed by account. Its attempt list comes from the complete, ordered
+audit history in PostgreSQL, with error classifications that contain no
+personal data.
 
-Unless there are six authors or more give all authors' names; do not use 
-``et al.''. Papers that have not been published, even if they have been 
-submitted for publication, should be cited as ``unpublished'' \cite{b4}. Papers 
-that have been accepted for publication should be cited as ``in press'' \cite{b5}. 
-Capitalize only the first word in a paper title, except for proper nouns and 
-element symbols.
+Replay is deliberately narrow. An operator approval commits an approved
+row in replay\_requests together with an audit record. A dispatcher in
+the worker claims the row with FOR UPDATE SKIP LOCKED, rechecks the
+ledger and stored payload, and starts the Temporal workflow
+delivery-replay/\textless event\_id\textgreater. Temporal's workflow-ID
+policy and a durable database claim allow exactly one replay per event.
+Replay preserves event\_id, account, sequence, channels and TTL, so an
+expired notification stays expired. A failed replay returns to the DLQ
+and keeps all previous attempts.
 
-For papers published in translation journals, please give the English 
-citation first, followed by the original foreign-language citation \cite{b6}.
+\subsection{D. Guardrails}\label{d.-guardrails}
 
-\begin{thebibliography}{00}
-\bibitem{b1} G. Eason, B. Noble, and I. N. Sneddon, ``On certain integrals of Lipschitz-Hankel type involving products of Bessel functions,'' Phil. Trans. Roy. Soc. London, vol. A247, pp. 529--551, April 1955.
-\bibitem{b2} J. Clerk Maxwell, A Treatise on Electricity and Magnetism, 3rd ed., vol. 2. Oxford: Clarendon, 1892, pp.68--73.
-\bibitem{b3} I. S. Jacobs and C. P. Bean, ``Fine particles, thin films and exchange anisotropy,'' in Magnetism, vol. III, G. T. Rado and H. Suhl, Eds. New York: Academic, 1963, pp. 271--350.
-\bibitem{b4} K. Elissa, ``Title of paper if known,'' unpublished.
-\bibitem{b5} R. Nicole, ``Title of paper with only first word capitalized,'' J. Name Stand. Abbrev., in press.
-\bibitem{b6} Y. Yorozu, M. Hirano, K. Oka, and Y. Tagawa, ``Electron spectroscopy studies on magneto-optical media and plastic substrate interface,'' IEEE Transl. J. Magn. Japan, vol. 2, pp. 740--741, August 1987 [Digests 9th Annual Conf. Magnetics Japan, p. 301, 1982].
-\bibitem{b7} M. Young, The Technical Writer's Handbook. Mill Valley, CA: University Science, 1989.
-\end{thebibliography}
-\vspace{12pt}
-\color{red}
-IEEE conference templates contain guidance text for composing and formatting conference papers. Please ensure that all template text is removed from your conference paper prior to submission to the conference. Failure to remove the template text from your paper may result in your paper not being published.
+Retries can cause harm, so the design adds guardrails: a 5-minute TTL on
+one-time codes, checked before every attempt and bounding every retry
+timer; per-provider circuit breakers; 429 back pressure honoured as
+Retry-After; a bulkhead in the SMS adapters that refuses overflow with
+429 instead of queueing; schema validation at ingest; a per-producer
+kill switch; and personal data masked in logs, traces and anything sent
+to the model. Breaker state is per worker process and in memory; a
+cluster-wide retry budget and shared breaker state remain future work.
+
+\section{IV. Implementation}\label{iv.-implementation}
+
+Table I lists the services; all source code, scripts and oracle reports
+are in the project repository {[}14{]}. The local stack runs with Docker
+Compose; the same service names, ports and scripts are reused in the
+Kubernetes manifests, so code needs no changes between environments.
+
+\textbf{TABLE I.} Services and languages
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Service
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Lang.
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Role
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Core banking
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Java
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Deposit events (pending, then confirmed)
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Fraud engine
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Python
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Fraud-alert events
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Auth / OTP
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ruby
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+One-time codes, 5-min TTL
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Ingest bridge
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Go
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Iggy → Kafka, dedup on event\_id
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Delivery worker
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Go
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Temporal workflow per account; retries, breakers, failover, DLQ, replay
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+SMS adapters
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ruby
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Primary and secondary providers behind Toxiproxy; bulkhead, 429 back
+pressure
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Push / email
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Node.js
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Last fallback channel
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Ops console
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+React
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Timeline, DLQ, replay, AI suggestions
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Oracle
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Python
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Fake provider and phone; checks invariants
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Load generator
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Python
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normal load, 10× burst, replays
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\end{longtable}
+}
+
+\textbf{Data model.} The ledger in PostgreSQL has these tables:
+ingested\_events (admission, fingerprint, publish state), deliveries
+(one row per event with its terminal state), delivery\_attempts
+(channel, provider, time, latency, outcome), dead\_letters,
+replay\_requests, ops\_audit, producer\_controls, agent\_proposals and
+agent\_daily\_usage. The schema is applied from ten ordered SQL
+migrations in infra/postgres/init/.
+
+\textbf{Reliability harness.} The harness has three parts. The load
+generator sends realistic banking traffic through the real producer path
+(Iggy and the ingest bridge) in phases such as 30 s at 20/s followed by
+2 min at 200/s, and can replay past event\_ids. One chaos script per
+test injects faults through Toxiproxy's API, adapter fault modes, oracle
+rules and container kills. The oracle acts as every downstream provider,
+records each message and checks five properties on every run: no loss,
+no duplicates, per-account order, latency, and no late delivery of
+expired codes. Each script exits 0 (pass), 1 (fail) or 2 (skip), and
+run\_all.sh writes one results folder per run.
+
+\textbf{Observability.} The adapters and oracle export OpenTelemetry
+traces over OTLP to Jaeger, and the worker forwards the original
+traceparent on every send.
+
+\textbf{Testing and CI.} Contract bindings are tested across languages.
+The delivery worker has Go tests run with the race detector against an
+isolated database schema, covering maximum retries, permanent rejection,
+lost acknowledgements, concurrent replay claims, duplicate activities
+and expiry during backoff. A GitHub Actions workflow runs these tests,
+the console's unit tests and build, and live prompt evaluations of the
+DLQ assistant.
+
+\section{V. Evaluation}\label{v.-evaluation}
+
+\subsection{A. Method}\label{a.-method}
+
+Tests run end to end (load generator → Iggy → ingest bridge → Kafka →
+worker → Toxiproxy → adapters → oracle) unless marked adapter level
+(load generator → Toxiproxy → adapter → oracle, no worker). The latest
+full run is on the main branch on December 3, 2026 (commit b1195fd) on a
+fresh stack after a warm-up run, on a single laptop with the Temporal
+development server (SQLite). T0 and T1 come from a rerun the same
+evening because the laptop slept during the first attempt. T0 is graded
+on every property including latency (p99 ≤ 2 s at normal load). Fault
+tests T1--T7 are graded on loss, duplicates, order and TTL, and each has
+its own recovery target; their latency is reported but not graded,
+because they hold messages back on purpose. Table II lists the targets.
+
+\textbf{TABLE II.} Service level objectives and measured values (Dec 3)
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Indicator
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Target
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Measured
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Events accounted for
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+100\%
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+100\% T0--T6; 14\% T7
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Duplicate deliveries
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 in every run
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Order violations
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 in every run
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Late OTP deliveries
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 in every run
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+p99 latency, normal load (T0)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+≤ 2 s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+61.9 s
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+p99 during 45 s outage (T6)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+≤ 30 s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+3.4 s
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Failover time (T6)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+≤ 5 s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0.44 s
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Drain after 5-min outage (T1)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+≤ 2 min
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+42.3 s
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Bulkhead refusal (T8)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+429 \textless{} 1 s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0.170 s
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+Replayed DLQ message
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+once
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0× before, 1× after
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\end{longtable}
+}
+
+\subsection{B. Results}\label{b.-results}
+
+Table III gives the results. Every number comes from an oracle report in
+docs/results/.
+
+\textbf{TABLE III.} Failure-test results, T0--T8 (end to end on main,
+Dec 3, 2026, unless noted). L/D/O = lost / duplicates / order
+violations.
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1250}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1250}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1250}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1250}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1250}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1250}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1250}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1250}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Test
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Fault injected
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Events
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+L / D / O
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+p50
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+p99
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Recovery or key measure
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Verdict
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+None, 20/s for 60 s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+1,200
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+2,031 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+61,879 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+p99 target 2 s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\textbf{FAIL} (latency)
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T0 (adapter)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+None, 20/s for 60 s (Nov 16)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+1,200
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+7 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+67 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+PASS
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T1
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+SMS primary adapter stopped 300 s, 5/s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+1,800
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+191 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+272,587 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Drained 42.3 s after restart (target ≤ 120 s); 4 expired
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+PASS
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T2
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+kill -9 delivery worker mid-send, 20/s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+1,200
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+41,130 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+80,376 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+All accounted for 71 s after restart
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+PASS
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T3
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Replay last 1,000 events (same IDs), 100/s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+1,000
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+30,426 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+46,602 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+1,000 provider calls for 2,000 sends
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+PASS
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T4
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Message N fails twice
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+3
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+4,359 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+4,371 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Delivered in order 1, 2, 3
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+PASS
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T5
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Poison message → DLQ → fix → replay
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+5
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+2,032 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+4,007 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0× before fix, 1× after replay; second replay refused
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+PASS
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T6
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Primary SMS provider outage 45 s, 10/s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+900
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+651 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+3,406 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Failover 0.44 s; outage p99 3.4 s (target ≤ 30 s)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+PASS
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T7
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+10× burst: 20/s, then 200/s for 120 s
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+25,200
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+21,706 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+154,014 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+291,729 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Did not drain in the test window; 10 expired
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\textbf{FAIL} (loss)
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T7 (adapter)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Same burst (Nov 16)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+25,200
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+0 / 0 / 0
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+21 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+12,462 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+131 × 429 back pressure, backlog peak 2,049, drained
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+PASS
+\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright
+T8 (adapter)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Provider hangs 5 s, bulkhead of 8, 20 requests
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+20
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+n/a
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+n/a
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+n/a
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+12 × 429 at once (slowest 0.170 s); health check 200 in 12 ms
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+PASS
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\end{longtable}
+}
+
+\textbf{Correctness held everywhere.} Every run had zero duplicate
+deliveries and zero per-account order violations, through a worker crash
+(T2), a replay of 1,000 events (T3), adapter and provider outages (T1,
+T6) and overload (T7). In T3 the oracle saw exactly 1,000 provider calls
+for 2,000 sends: every replayed event was skipped by the ledger. In T5
+the poison message was never delivered before the fix, was delivered
+exactly once after an approved replay, and a second replay was refused.
+
+\textbf{Recovery met its targets.} The backlog drained 42.3 s after a
+5-minute adapter outage (target 120 s). Failover to the secondary
+provider took 0.44 s. On a cold, freshly rebuilt stack the first T6 run
+on November 27 had a p99 of 28.1 s and a 2.07 s failover; two repeats on
+the same code gave p99 of 2.6 s and 2.4 s with failover under 0.5 s, so
+we attribute the slow first run to a cold stack rather than a
+regression.
+
+\textbf{The latency SLO is not met.} At normal load (T0) the end-to-end
+p50 was 2.0 s but the p99 was 61.9 s against a 2 s target (an earlier
+Dec 3 attempt gave 53.9 s; November 25 gave p50 4.5 s and p99 10.6 s).
+The adapters alone give a p99 of 67 ms, so the added time is in the Iggy
+→ Kafka → Temporal path. On the AWS deployment (Section VII) a smoke run
+through the full pipeline delivered 400 of 400 events with zero
+duplicates and zero order violations, but its p99 was about 7.6 s, which
+also misses the 2 s target. \textbf{{[}TODO: confirm the rate and
+duration of the AWS smoke run, and whether to add a full T0 on AWS
+before Dec 7{]}}. We kept the 2 s target rather than loosen it to fit
+the measurement.
+
+\textbf{Throughput under a burst is the open problem.} Under the T7
+burst (200 events/s for two minutes) only 3,484 of 25,200 events were
+delivered in the test window; 21,706 were still in flight. Nothing was
+delivered twice and every account stayed in order, but the system was
+too slow. Logs show two bottlenecks on either side of Kafka: the ingest
+bridge forwarded about 27--33 records/s, leaving most of the burst in
+Iggy, and the delivery worker delivered about 10 events/s. The worker's
+Kafka lag peaked at only 128 because it commits a record once Temporal
+accepts it; the rest waited in Temporal, whose development server
+(SQLite, start-dev) used about one CPU core and logged timeouts. Two
+worker changes on November 27 (batched Kafka commits and retrying
+transient handoffs) did not raise burst throughput: across four runs,
+delivered counts ranged from 1,037 to 4,893. The same burst at adapter
+level drains with zero loss, which isolates the problem to the ingest
+and workflow path. The same bottleneck plausibly explains T0's latency
+tail.
+
+\textbf{Threats to validity.} All local runs used one laptop; a
+15-minute laptop sleep during the first Dec 3 run looked exactly like a
+system stall, and later runs kept the machine awake. T8 exists only at
+adapter level. The oracle stands in for real SMS providers, so
+provider-side idempotency is assumed, not tested against a carrier.
+Personas were proxies, not interviews.
+
+\section{VI. AI-Assisted DLQ Triage}\label{vi.-ai-assisted-dlq-triage}
+
+The on-call engineer must decide, for each dead-lettered message,
+whether to replay it, discard it or escalate it. RelayGuard adds an LLM
+assistant in the operations console that suggests; a human approves; the
+platform enforces.
+
+\textbf{Inputs and prompt.} For one open DLQ item the console reads its
+metadata and up to 20 recent attempts in a single read-only snapshot,
+and sends the model a masked summary: priority, reason, an expiry flag
+and the attempt history, using closed vocabularies for reason, provider
+and error code. Message bodies, phone numbers and account numbers are
+never sent. The active prompt, dlq-v2, is versioned in agent/prompts/;
+each proposal records the prompt version that produced it. Its rules
+apply in order: an expired message is always discarded; a poison message
+or provider rejection with a confirmed fix may be replayed (medium risk,
+subject to approval); everything else, including provider outages and
+rejections without a confirmed fix, is escalated. The model has no tools
+and returns only a JSON object with an action, a short rationale and a
+risk level, which the console validates against a schema and renders as
+text.
+
+\textbf{Human approval.} The model never replays. An operator approves
+in the private console; approval and the replay request commit together,
+and the worker's dispatcher executes the replay through the same
+exactly-once path used by T5. Expiry and the one-replay-per-event limit
+are enforced by the approval endpoint and the workflow, not by the
+model. In testing on the deployment, the assistant suggested
+\emph{escalate} for a message rejected by the provider, which matches
+rule 3: a rejection without a confirmed fix should go to a human.
+
+\textbf{Model and cost.} The default provider is Google Gemini, model
+gemini-3.5-flash-lite {[}12{]}. A live evaluation on November 27 with
+dlq-v2 passed all four fixed DLQ scenarios, using 2,120 input and 112
+output tokens in total, an average of 558 tokens per DLQ item. The
+earlier dlq-v1 prompt passed 3 of 4; dlq-v2 made the precedence of
+expiry explicit. At the configured free-tier rates the run cost \$0;
+actual billing depends on the Google project tier. Each request is
+capped at 1,024 output tokens and a 15-second timeout, with no automatic
+retries. A daily budget of 100,000 tokens is reserved atomically in
+PostgreSQL; when the budget or the model is unavailable, the console
+falls back to deterministic rules, which still require human approval.
+Because only dead-lettered messages reach the model, cost scales with
+DLQ volume, not total traffic. Production DLQ volume has not been
+measured.
+
+\textbf{LLM risks.} The controls map to the OWASP Top 10 for LLM
+applications {[}13{]}: message bodies are excluded and fields use closed
+vocabularies (prompt injection); only allowlisted fields are sent
+(sensitive information disclosure); the model has zero tools and
+approval is a separate endpoint (excessive agency); context, output,
+time and daily tokens are bounded (unbounded consumption); and output is
+schema-checked and shown as text (improper output handling).
+
+\section{VII. Deployment}\label{vii.-deployment}
+
+RelayGuard is live at
+\href{https://relayguard.duckdns.org}{\ul{https://relayguard.duckdns.org}}
+on a one-node k3s Kubernetes cluster on a single AWS EC2 instance
+(m7i-flex.large, 2 vCPU, 8 GB memory, Ubuntu 24.04, 30 GB disk,
+us-east-2). Traefik is the ingress with a Let's Encrypt certificate from
+cert-manager, and DuckDNS provides the host name. Only SSH (allow-listed
+addresses), HTTP and HTTPS are open; the Kubernetes API is reached
+through an SSH tunnel.
+
+PostgreSQL, Kafka (KRaft), Iggy and the Temporal development server run
+as StatefulSets with persistent volumes (the original proposal planned
+AWS RDS; we kept PostgreSQL in the cluster). The ingest bridge, two
+delivery workers, Toxiproxy, the three adapters, the oracle, a demo
+trigger, two console replicas and Jaeger run as Deployments with
+read-only root file systems. The two workers share one Kafka consumer
+group, so partitions are split between them and rebalance if one dies;
+PodDisruptionBudgets keep at least one of each replicated service
+running. Images are built on the server and loaded into k3s without a
+registry.
+
+The public console runs with PUBLIC\_DEMO=true: anyone can view the
+dashboard, DLQ and metrics on test data, while replay, the kill switch
+and agent approval return HTTP 403. A bounded ``Run demo'' button sends
+three events through the full pipeline and then cools down. Operator
+actions (replay, kill switch, asking the AI assistant, approval) are
+available only in a separate private console that is not in the ingress
+and is reached through an SSH tunnel with an operator token. Secrets
+exist only as a Kubernetes secret in the cluster. The instance costs
+about \$2.40 per day.
+
+\section{VIII. Team Contributions}\label{viii.-team-contributions}
+
+Work was split into four lanes tracked with GitHub issues, milestones
+and a project board. Y-Nha Nguyen (team lead) built the Java, Python and
+Ruby producers, the ingest bridge, the Temporal delivery worker with
+retries, breakers, failover, DLQ and replay, and the Gemini DLQ
+assistant. Aaron Jiang worked on OpenTelemetry tracing in the delivery
+worker, verified unit tests, retry and failover visibility, and fault tolerance during observability outages. Katherine Li
+built the React operations console, fixed PostgreSQL on Apple Silicon,
+prepared the first k3s manifests and the landing page. Pooja Singh wrote
+the proposal and platform scaffold (Compose stack, Protobuf contract,
+schema), built the Ruby SMS adapters and Node.js push/email adapter, the
+oracle, load generator and chaos scripts T0--T8, ran and reported the
+failure tests, redesigned the console around the system's guarantees,
+and deployed the system on AWS k3s with the private operator console.
+
+\section{IX. Conclusion}\label{ix.-conclusion}
+
+RelayGuard shows that exactly-once, per-account ordered delivery can be
+guaranteed end to end across a polyglot pipeline by carrying one
+idempotency key from the source event to the provider and running one
+durable workflow per account. An independent oracle confirmed zero
+duplicates and zero order violations in every run, including crashes,
+replays, outages and overload, and recovery targets were met. The DLQ
+assistant shows a safe pattern for agentic operations: the model only
+proposes, on masked data, and humans approve actions that the platform
+enforces exactly once.
+
+The system is correct but not yet fast enough. End-to-end p99 latency at
+normal load misses the 2 s target (61.9 s locally, about 7.6 s on AWS),
+and a tenfold burst does not drain within the test window because the
+ingest bridge forwards about 30 events/s and delivery runs about 10
+events/s. Future work is to raise ingest-bridge throughput, replace the
+Temporal development server with a production deployment and tune worker
+concurrency, share circuit breaker state and a retry budget across
+workers, rerun T0 and T7 on the deployment, and measure real DLQ volume
+to size the AI budget. \textbf{{[}TODO: add the outcome of the Dec 7
+live demo if the report is submitted after it{]}}
+
+\section{References}\label{references}
+
+{[}1{]} J. Kreps, N. Narkhede, and J. Rao, ``Kafka: A distributed
+messaging system for log processing,'' in \emph{Proc. NetDB Workshop},
+Athens, Greece, 2011.
+
+{[}2{]} Apache Iggy, ``Persistent message streaming platform.''
+{[}Online{]}. Available:
+\href{https://iggy.apache.org}{\ul{https://iggy.apache.org}}
+
+{[}3{]} G. Hohpe and B. Woolf, \emph{Enterprise Integration Patterns:
+Designing, Building, and Deploying Messaging Solutions}. Boston, MA,
+USA: Addison-Wesley, 2003.
+
+{[}4{]} P. Helland, ``Idempotence is not a medical condition,''
+\emph{ACM Queue}, vol. 10, no. 4, 2012.
+
+{[}5{]} M. Kleppmann, \emph{Designing Data-Intensive Applications}.
+Sebastopol, CA, USA: O'Reilly, 2017.
+
+{[}6{]} Temporal Technologies, ``Temporal documentation: workflows,
+activities and retry policies.'' {[}Online{]}. Available:
+\href{https://docs.temporal.io}{\ul{https://docs.temporal.io}}
+
+{[}7{]} M. Brooker, ``Exponential backoff and jitter,'' AWS Architecture
+Blog, Mar. 2015. {[}Online{]}. Available:
+\href{https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/}{\ul{https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/}}
+
+{[}8{]} M. T. Nygard, \emph{Release It! Design and Deploy
+Production-Ready Software}, 2nd ed. Raleigh, NC, USA: Pragmatic
+Bookshelf, 2018.
+
+{[}9{]} A. Basiri \emph{et al.}, ``Chaos engineering,'' \emph{IEEE
+Software}, vol. 33, no. 3, pp. 35--41, 2016.
+
+{[}10{]} Shopify, ``Toxiproxy: a TCP proxy to simulate network and
+system conditions.'' {[}Online{]}. Available:
+\href{https://github.com/Shopify/toxiproxy}{\ul{https://github.com/Shopify/toxiproxy}}
+
+{[}11{]} B. Beyer, C. Jones, J. Petoff, and N. R. Murphy, Eds.,
+\emph{Site Reliability Engineering: How Google Runs Production Systems}.
+Sebastopol, CA, USA: O'Reilly, 2016.
+
+{[}12{]} Google, ``Gemini API documentation and pricing.'' {[}Online{]}.
+Available:
+\href{https://ai.google.dev/gemini-api/docs}{\ul{https://ai.google.dev/gemini-api/docs}}
+
+{[}13{]} OWASP Foundation, ``OWASP Top 10 for LLM Applications.''
+{[}Online{]}. Available:
+\href{https://genai.owasp.org}{\ul{https://genai.owasp.org}}
+
+{[}14{]} RelayGuard source code and results, CMPE 273 GroupProject 8,
+San José State University, 2026. {[}Online{]}. Available:
+\href{https://github.com/SJSU-CMPE-273-Project/cmpe-273-project}{\ul{https://github.com/SJSU-CMPE-273-Project/cmpe-273-project}}
 
 \end{document}
