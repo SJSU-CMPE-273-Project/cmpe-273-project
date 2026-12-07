@@ -72,12 +72,7 @@ function useCountUp(target) {
 }
 
 function Logo() {
-  return <svg className="logo" viewBox="0 0 40 40" aria-hidden="true">
-    <defs><linearGradient id="rg-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2de2c3" /><stop offset="1" stopColor="#5fb8ff" /></linearGradient></defs>
-    <path d="M20 3 L34 8 V19 C34 28 28 34 20 37 C12 34 6 28 6 19 V8 Z" fill="url(#rg-logo)" />
-    <path d="M12 21 C15 16 18 26 21 20 S27 17 29 19" stroke="#06283a" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-    <circle cx="29" cy="19" r="2.4" fill="#06283a" />
-  </svg>;
+  return <img className="logo" src="/relayguard-logo.svg" alt="" />;
 }
 
 function Guarantee({ title, check, unit, explain }) {
@@ -114,6 +109,8 @@ function App() {
   const [publicDemo, setPublicDemo] = useState(false);
   const [operatorTokenRequired, setOperatorTokenRequired] = useState(false);
   const [token, setToken] = useState('');
+  const [connected, setConnected] = useState(false);   // the server accepted the token
+  const [operator, setOperator] = useState(localStorage.getItem('relayguard_operator') || 'operator');
   const [demoStatus, setDemoStatus] = useState({ active: false, cooldown_seconds: 0 });
   const [showAll, setShowAll] = useState(false);
   const [fresh, setFresh] = useState([]);
@@ -151,7 +148,15 @@ function App() {
       ]);
       setMetrics(m); setDlq(d.items); setDeliveries(t.items); setControls(c); setProposals(p.items); setUsage(u);
       setDemoStatus(demo); trackFresh(t.items); setLoaded(true);
-    } catch (error) { setNotice(error.message); }
+      if (config.operatorTokenRequired) setConnected(true);
+    } catch (error) {
+      if (error.message === 'unauthorized') {
+        // Stop retrying with a token the server refused, and show the form again.
+        setToken(''); setConnected(false);
+        return setNotice('That token was not accepted. Copy it again and paste it in Operator token.');
+      }
+      setNotice(error.message);
+    }
   }
 
   useEffect(() => {
@@ -201,7 +206,7 @@ function App() {
 
   const inFlight = (metrics.pending || 0) + (metrics.retrying || 0);
   const health = !loaded ? ['wait', 'Connecting…']
-    : dlq.length ? ['warn', `${dlq.length} message${dlq.length === 1 ? '' : 's'} need attention`]
+    : dlq.length ? ['warn', dlq.length === 1 ? '1 message needs attention' : `${dlq.length} messages need attention`]
     : metrics.retrying ? ['warn', 'Retrying some deliveries']
     : ['ok', 'All systems delivering'];
   const recent = [...deliveries].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
@@ -217,16 +222,22 @@ function App() {
       </div>
       <div className="operator">
         <span className={`health ${health[0]}`}><i />{health[1]}</span>
-        {!publicDemo && <label>Operator <input defaultValue={localStorage.getItem('relayguard_operator') || 'operator'} onChange={e => localStorage.setItem('relayguard_operator', e.target.value)} /></label>}
-        {operatorTokenRequired && <form onSubmit={event => {
-          event.preventDefault();
-          setToken(new FormData(event.currentTarget).get('token'));
-          event.currentTarget.reset();
-          setNotice('');
-        }}>
-          <input name="token" type="password" required aria-label="Operator token" placeholder="Operator token" />
-          <button className="primary" type="submit">Connect</button>
-        </form>}
+        {operatorTokenRequired && connected && token
+          ? <span className="signed-in"><i>✓</i>Connected as <b>{operator}</b>
+              {/* The token lives only in this page, so a reload signs out. */}
+              <button type="button" className="link" onClick={() => window.location.reload()}>Sign out</button></span>
+          : <>
+            {!publicDemo && <label>Operator <input value={operator} onChange={e => { setOperator(e.target.value); localStorage.setItem('relayguard_operator', e.target.value); }} /></label>}
+            {operatorTokenRequired && <form onSubmit={event => {
+              event.preventDefault();
+              setToken(new FormData(event.currentTarget).get('token'));
+              event.currentTarget.reset();
+              setNotice('');
+            }}>
+              <input name="token" type="password" required aria-label="Operator token" placeholder="Operator token" />
+              <button className="primary" type="submit">Connect</button>
+            </form>}
+          </>}
       </div>
     </header>
 
@@ -257,8 +268,8 @@ function App() {
         <p>{fullPath
           ? 'They travel the full path (queue → worker → provider). Watch the pulses and the Delivered count.'
           : 'They go straight to the SMS provider to check it is up (the counts below stay the same).'} Then it rests for 30 seconds. Nothing here can change or delete data.</p>
-        {fullPath && <p className="hint">The test always sends the same 3 messages. The first run delivers them; after that RelayGuard recognises them and refuses to send them again. Watch “Blocked at the door” go up. That is the duplicate protection.</p>}
-        {demoStatus.last_result && <small className="last">Last test: {demoStatus.last_error || `${demoStatus.last_result.acked || demoStatus.last_result.accepted || 0} of ${demoStatus.last_result.events} accepted`}</small>}
+        {fullPath && <p className="hint">Each click sends 3 new messages, then sends the same 3 again, like an app retrying. Watch “Delivered” go up by 3 while the repeats are refused and “Blocked at the door” goes up by 3. That is the duplicate protection.</p>}
+        {demoStatus.last_result && <small className="last">Last test: {demoStatus.last_error || `${demoStatus.last_result.acked || demoStatus.last_result.accepted || 0} of ${demoStatus.last_result.events} accepted${demoStatus.last_result.repeated ? `, ${demoStatus.last_result.repeated} repeats sent` : ''}`}</small>}
       </div>
       <div className="try-actions">
         <button className="cta" disabled={demoStatus.active || demoStatus.cooldown_seconds > 0} onClick={runDemo}>
@@ -380,6 +391,21 @@ function LandingPage() {
       <h1>Messages<br /><em>in motion.</em></h1>
       <p>Track each message from intake to delivery, and respond to failures with clear status and guarded recovery.</p>
       <a className="hero-primary" href="/console">Open ops console <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section className="landing-overview" aria-labelledby="overview-title">
+      <div className="overview-heading">
+        <span className="eyebrow">A QUICK OVERVIEW</span>
+        <h2 id="overview-title">One reliable path from event to customer.</h2>
+        <p>RelayGuard connects producers to delivery providers, with durable processing and clear recovery at every step.</p>
+      </div>
+      <ol className="overview-flow">
+        <li><span className="flow-number">01</span><b>Receive</b><span>Java, Python and Ruby producers publish a shared event contract.</span></li>
+        <li><span className="flow-number">02</span><b>Buffer &amp; order</b><span>Iggy and Kafka keep events durable and ordered by customer.</span></li>
+        <li><span className="flow-number">03</span><b>Deliver &amp; recover</b><span>Temporal retries failures and can fail over across providers.</span></li>
+        <li><span className="flow-number">04</span><b>See the outcome</b><span>The Ops Console tracks delivery; failed messages wait for review.</span></li>
+      </ol>
+      <p className="overview-note">Idempotency helps prevent duplicate sends. The independent Oracle checks delivery, duplicates and ordering.</p>
     </section>
 
     <section className="landing-benefits" aria-label="RelayGuard capabilities">

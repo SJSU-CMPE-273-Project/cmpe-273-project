@@ -156,14 +156,14 @@ export default function RelayLine({ deliveredEvents, dlqCount, rejectCount, live
           <circle r="24" className="ring" />
           <circle r="19" fill="url(#rg-node)" className="core" />
           <text className="num" y="5">{down && s.id === 'primary' ? '✕' : i < 3 ? i + 1 : i === 5 ? '✓' : '4'}</text>
-          <text className="label" y={below ? 42 : -36}>{s.label}</text>
-          <text className="hint" y={below ? 57 : -22}>{s.hint}</text>
+          <text className="label" y={below ? 42 : -50}>{s.label}</text>
+          <text className="hint" y={below ? 57 : -34}>{s.hint}</text>
         </g>;
       })}
 
       {/* dead-letter tray */}
       <g className={`tray ${dlqCount ? 'has' : ''}`} transform="translate(470 222)">
-        <rect x="-58" y="-14" width="116" height="28" rx="14" />
+        <rect x={dlqCount ? -84 : -74} y="-14" width={dlqCount ? 168 : 148} height="28" rx="14" />
         <text y="5">{dlqCount ? `${dlqCount} waiting for a human` : 'Needs-attention tray'}</text>
       </g>
     </svg>

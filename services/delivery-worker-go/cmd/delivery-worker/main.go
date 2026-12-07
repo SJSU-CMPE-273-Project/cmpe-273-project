@@ -14,8 +14,12 @@ import (
 
 	"github.com/SJSU-CMPE-273-Project/cmpe-273-project/contracts"
 	pb "github.com/SJSU-CMPE-273-Project/cmpe-273-project/gen/go/relayguard/v1"
+	"github.com/SJSU-CMPE-273-Project/cmpe-273-project/internal/telemetry"
 	delivery "github.com/SJSU-CMPE-273-Project/cmpe-273-project/services/delivery-worker-go"
 	"github.com/twmb/franz-go/pkg/kgo"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
@@ -53,6 +57,18 @@ func run(ctx context.Context) error {
 		return delivery.StartReplay(ctx, temporalClient, os.Args[2], os.Args[3])
 	}
 
+	// Off unless OTEL_EXPORTER_OTLP_ENDPOINT is set. A tracing problem must
+	// never stop delivery, so a failed setup is logged and the worker runs on.
+	if shutdown, err := telemetry.Setup(ctx, "delivery-worker"); err != nil {
+		slog.Warn("tracing disabled", "reason", "setup_failed")
+	} else {
+		defer func() {
+			flush, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_ = shutdown(flush)
+		}()
+	}
+
 	brokers := kgo.SeedBrokers(strings.Split(env("KAFKA_BROKERS", "localhost:9094"), ",")...)
 	kafka, err := kgo.NewClient(brokers, kgo.RequiredAcks(kgo.AllISRAcks()), kgo.RecordDeliveryTimeout(10*time.Second))
 	if err != nil {
@@ -85,11 +101,21 @@ func run(ctx context.Context) error {
 	go func() { defer close(dispatchDone); dispatcher.Run(dispatchCtx) }()
 	defer func() { stopDispatch(); <-dispatchDone }()
 	slog.Info("delivery worker ready")
-	handoff := func(ctx context.Context, record *kgo.Record) error {
+	// One worker.handoff span per handoff try, so a retried record shows
+	// each try in the trace.
+	handoff := func(ctx context.Context, record *kgo.Record) (err error) {
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
-		event, err := decode(record)
-		if err != nil {
+		event, decodeErr := decode(record)
+		span := startHandoffSpan(&ctx, record, event)
+		defer func() {
+			if err != nil {
+				span.SetStatus(codes.Error, "handoff_failed")
+			}
+			span.End()
+		}()
+		if decodeErr != nil {
+			span.SetAttributes(attribute.String("relayguard.outcome", "invalid_kafka_record"))
 			if err := publishDLQ(ctx, &pb.DeadLetter{Original: event, Reason: "invalid_kafka_record", DeadLetteredAt: timestamppb.Now()}); err != nil {
 				return fmt.Errorf("publish DLQ: %w", err)
 			}
@@ -120,6 +146,29 @@ func run(ctx context.Context) error {
 		}
 	}
 	return ctx.Err()
+}
+
+// startHandoffSpan starts the span for handing one Kafka record to Temporal,
+// continuing the producer's trace from the event's traceparent, and puts it
+// in *ctx. A record that did not decode still gets a span, with no parent.
+func startHandoffSpan(ctx *context.Context, record *kgo.Record, event *pb.NotificationRequested) trace.Span {
+	opts := []trace.SpanStartOption{
+		trace.WithSpanKind(trace.SpanKindConsumer),
+		trace.WithAttributes(
+			attribute.String("messaging.system", "kafka"),
+			attribute.String("messaging.destination.name", record.Topic),
+			attribute.Int64("messaging.kafka.partition", int64(record.Partition)),
+			attribute.Int64("messaging.kafka.offset", record.Offset),
+		),
+	}
+	parent := *ctx
+	if event != nil {
+		parent = telemetry.FromTraceparent(parent, event.Traceparent)
+		opts = append(opts, trace.WithAttributes(telemetry.EventAttributes(event.EventId, event.AccountId, event.Sequence)...))
+	}
+	var span trace.Span
+	*ctx, span = telemetry.Tracer().Start(parent, "worker.handoff", opts...)
+	return span
 }
 
 func consume(ctx context.Context, kafka *kgo.Client, handoff func(context.Context, *kgo.Record) error) error {
