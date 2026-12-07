@@ -1,0 +1,297 @@
+# Provider side (stateless, ephemeral storage only):
+# Toxiproxy -> SMS adapters (primary/secondary) and push/email adapter -> oracle (fake phone).
+# The delivery worker always calls the adapters THROUGH toxiproxy:2100x, so chaos
+# tests can cut or slow a "provider".
+
+# ---------------------------------------------------------------- Toxiproxy
+apiVersion: v1
+kind: Service
+metadata:
+  name: toxiproxy
+  namespace: relayguard
+spec:
+  selector: { app: toxiproxy }
+  ports:
+    - { name: control, port: 8474 }
+    - { name: sms-primary, port: 21001 }
+    - { name: sms-secondary, port: 21002 }
+    - { name: push-email, port: 21003 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toxiproxy
+  namespace: relayguard
+spec:
+  replicas: 1                  # chaos state lives in this one process
+  selector:
+    matchLabels: { app: toxiproxy }
+  template:
+    metadata:
+      labels: { app: toxiproxy }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: toxiproxy
+          image: ghcr.io/shopify/toxiproxy:2.9.0
+          args: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+          ports:
+            - { name: control, containerPort: 8474 }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+          readinessProbe:
+            httpGet: { path: /version, port: 8474 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: config
+          configMap: { name: toxiproxy-config }
+---
+# ------------------------------------------------- SMS adapters (Lane 3)
+# Same image, two "providers", so the worker can fail over primary -> secondary.
+# One replica each: FAULT_MODE toggles from the chaos harness are per process.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sms-adapter-primary
+  namespace: relayguard
+spec:
+  selector: { app: sms-adapter-primary }
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sms-adapter-primary
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: sms-adapter-primary }
+  template:
+    metadata:
+      labels: { app: sms-adapter-primary }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: sms-adapter
+          image: relayguard/sms-adapter:main
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PROVIDER_NAME, value: sms_primary }
+            - { name: PROVIDER_URL, value: "http://oracle:8080/sms" }
+            - { name: FAULT_MODE, value: ok }
+            - name: ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: adapter-admin-token } }
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: OTEL_EXPORTER_OTLP_ENDPOINT } }
+            - { name: OTEL_SERVICE_NAME, value: sms-adapter-primary }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sms-adapter-secondary
+  namespace: relayguard
+spec:
+  selector: { app: sms-adapter-secondary }
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sms-adapter-secondary
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: sms-adapter-secondary }
+  template:
+    metadata:
+      labels: { app: sms-adapter-secondary }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: sms-adapter
+          image: relayguard/sms-adapter:main
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PROVIDER_NAME, value: sms_secondary }
+            - { name: PROVIDER_URL, value: "http://oracle:8080/sms" }
+            - { name: FAULT_MODE, value: ok }
+            - name: ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: adapter-admin-token } }
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: OTEL_EXPORTER_OTLP_ENDPOINT } }
+            - { name: OTEL_SERVICE_NAME, value: sms-adapter-secondary }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+# ------------------------------------------------------ Push/email adapter
+apiVersion: v1
+kind: Service
+metadata:
+  name: push-email-adapter
+  namespace: relayguard
+spec:
+  selector: { app: push-email-adapter }
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: push-email-adapter
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: push-email-adapter }
+  template:
+    metadata:
+      labels: { app: push-email-adapter }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: push-email-adapter
+          image: relayguard/push-email-adapter:main
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PROVIDER_BASE_URL
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: ORACLE_URL } }
+            - { name: FAULT_MODE, value: ok }
+            - name: ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: adapter-admin-token } }
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: OTEL_EXPORTER_OTLP_ENDPOINT } }
+            - { name: OTEL_SERVICE_NAME, value: push-email-adapter }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000          # "node" user in node:22-alpine
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+# ------------------------------------------- Oracle / fake phone (Lane 3)
+# Plays every provider and grades runs (no loss, no duplicates, order, latency).
+# One replica: the run being graded is held in this process.
+apiVersion: v1
+kind: Service
+metadata:
+  name: oracle
+  namespace: relayguard
+spec:
+  selector: { app: oracle }
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oracle
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: oracle }
+  template:
+    metadata:
+      labels: { app: oracle }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: oracle
+          image: relayguard/oracle:main
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-password } }
+            - name: DATABASE_URL
+              value: postgresql://relayguard:$(POSTGRES_PASSWORD)@postgres:5432/relayguard
+            - { name: P99_TARGET_MS, value: "2000" }
+            - name: ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: oracle-admin-token } }
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: OTEL_EXPORTER_OTLP_ENDPOINT } }
+            - { name: OTEL_SERVICE_NAME, value: oracle }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}

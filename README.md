@@ -4,7 +4,7 @@
 
 RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) from producer teams in Java, Python and Ruby to the customer's phone with **no loss, no duplicates and per-customer order**, even when workers crash, providers go down or traffic spikes. Every claim is checked by a failure-test harness and an oracle that plays the customer's phone.
 
-**Status (Dec 1, 2026):** the full pipeline runs locally with Docker Compose: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. End to end, failure tests T1–T6 pass with **0 lost, 0 duplicate and 0 out-of-order deliveries** (full T0–T8 rerun on `main` on Dec 3, [#59][pr59]). The Ops Console and the LLM-based DLQ ops agent are merged ([#51][pr51], [#56][pr56]). Still open: end-to-end latency at normal load (T0) and draining a 10× burst (T7, [#50][i50]); the public droplet deploy ([#20][i20], [#55][pr55]). Final demo: Dec 7, 2026.
+**Status (Dec 6, 2026):** the full pipeline runs end to end: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. It is **live at https://relayguard.duckdns.org** on one AWS EC2 server running k3s ([#60][pr60]), with a read-only public Ops Console ([#61][pr61]) and a private operator console for replay and the Gemini DLQ assistant. Failure tests T1–T6 pass with **0 lost, 0 duplicate and 0 out-of-order deliveries** (full T0–T8 rerun on `main` on Dec 3, [#59][pr59]). Still open: end-to-end latency at normal load (T0) and draining a 10× burst (T7, [#50][i50]); Instana observability (free trial started Dec 6, [#24][i24]); the IEEE report ([#27][i27]). Final demo: Dec 7, 2026.
 
 ## Contents
 
@@ -23,11 +23,11 @@ RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) 
 | | |
 |---|---|
 | **Course** | CMPE 273 Enterprise Distributed Systems, Fall 2026, San José State University |
-| **Team** | GroupProject 8: Y-Nha Nguyen (team lead), Aaron Jiang, Katherine Li, Pooja Singh |
+| **Team** | GroupProject 8: Y-Nha Nguyen (team lead), Pooja Singh, Katherine Li, Aaron Jiang  |
 | **Repository** | https://github.com/SJSU-CMPE-273-Project/cmpe-273-project |
 | **Project board** | [RelayGuard Sprint Board](https://github.com/orgs/SJSU-CMPE-273-Project/projects/1): every issue with its lane, sprint and status (Todo, In Progress, Done) |
 | **Work tracking** | GitHub [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) (one per task, labelled `lane-1` … `lane-4` or `team`) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones) (one per sprint). See [How we work](#how-we-work) |
-| **Live demo** | Single-node k3s droplet, Ops Console only, being set up ([#20][i20]) |
+| **Live demo** | **Public (anyone):** https://relayguard.duckdns.org (Ops Console, read-only) · [/jaeger](https://relayguard.duckdns.org/jaeger) (traces). **Private (operator):** http://localhost:3001 after running `deploy/k3s/operator-console.sh` (SSH tunnel + operator token; replay, kill switch, Ask AI, approve). **Local (Docker Compose):** see [Run it locally](#run-it-locally). One AWS EC2 server running k3s ([#60][pr60]); runbook in [`deploy/k3s/README.md`](deploy/k3s/README.md), demo script in [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
 | **Stack** | Apache Iggy, Apache Kafka, Temporal, PostgreSQL, Protobuf; services in Go, Java, Python, Ruby, Node.js and TypeScript/React; Toxiproxy for fault injection; OpenTelemetry + Jaeger for tracing |
 | **Main claim** | One idempotency key from source event to provider call, plus one durable Temporal workflow per account, gives exactly-once, in-order delivery through crashes, replays and outages |
 
@@ -40,9 +40,9 @@ Work was split into four lanes, each with its own GitHub label. Shared work (pro
 | Member | Lane | What they own | Highlights | Merged PRs |
 |---|---|---|---|---|
 | **Y-Nha Nguyen** ([`ynguyen0`](https://github.com/ynguyen0)), team lead | 1 Ingest and producers; 2 Delivery core; 4 DLQ agent | Java, Python and Ruby producers; Iggy → Kafka ingest bridge; Temporal delivery worker; DLQ ops agent | Producers publish `NotificationRequested` to Iggy with per-account sequence numbers; Iggy init and contract bindings ([#45][i45]). Crash-recoverable ingest bridge. Per-account Temporal workflow, retries with jitter, circuit breakers and failover, 429 / `Retry-After` handling, DLQ with failure history and idempotent replay. Gemini DLQ triage with versioned prompts, eval CI, human-approved replay and daily token budgets | [#31][pr31], [#34][pr34], [#35][pr35], [#36][pr36], [#37][pr37], [#51][pr51], [#56][pr56] |
-| **Aaron Jiang** ([`ajiaron`](https://github.com/ajiaron)) | 2 Delivery core | OpenTelemetry tracing in the delivery worker ([#12][i12]) | <!-- Aaron: add your work here --> | |
-| **Katherine Li** ([`kjli03`](https://github.com/kjli03)) | 4 Ops Console and platform | React Ops Console; deployment; landing page | Ops Console: DLQ list, replay and live metrics ([#18][i18], [#55][pr55]). Fixed Postgres crashing on Apple Silicon ([#21][i21]). k3s droplet deployment ([#20][i20]) and public landing page ([#26][i26]). Reviewed and merged [#2][pr2] and [#33][pr33] | [#55][pr55] (open) |
-| **Pooja Singh** ([`Psinghvisen`](https://github.com/Psinghvisen)) | 3 Adapters and reliability harness | SMS and push/email adapters; oracle; load generator; chaos scripts T0–T8; results | Wrote the proposal and the platform scaffold (Compose stack, Protobuf contract, schema). Ruby SMS adapters (primary and secondary) behind Toxiproxy with a bulkhead and 429 back pressure. Node push/email adapter as the last fallback channel. Oracle ("fake phone") that grades every run on loss, duplicates, order, latency and TTL. Load generator, one script per failure test, and a one-command runner. Ran the end-to-end tests and wrote up the results ([#40][pr40], [#53][pr53], [#54][pr54]). Review fixes on the agent ([#51][pr51]) | [#1][pr1], [#2][pr2], [#3][pr3], [#29][pr29], [#32][pr32], [#33][pr33] |
+| **Pooja Singh** ([`Psinghvisen`](https://github.com/Psinghvisen)) | 3 Adapters and reliability harness | SMS and push/email adapters; oracle; load generator; chaos scripts T0–T8; results; OpenTelemetry tracing; AWS deploy | Wrote the proposal and the platform scaffold (Compose stack, Protobuf contract, schema). Ruby SMS adapters (primary and secondary) behind Toxiproxy with a bulkhead and 429 back pressure. Node push/email adapter as the last fallback channel. Oracle ("fake phone") that grades every run on loss, duplicates, order, latency and TTL. OpenTelemetry tracing across the adapters and oracle ([#3][pr3]) and the ingest bridge and delivery worker ([#58][pr58], closes [#12][i12]). Load generator, one script per failure test, and a one-command runner. Ran the end-to-end tests and wrote up the results ([#40][pr40], [#53][pr53], [#54][pr54], [#59][pr59]). Review fixes on the agent ([#51][pr51]). Deployed the live demo on AWS: k3s on EC2, HTTPS, public read-only console plus a private operator console ([#60][pr60]); redesigned the public Ops Console ([#61][pr61]); this README ([#57][pr57]) | [#1][pr1], [#2][pr2], [#3][pr3], [#29][pr29], [#32][pr32], [#33][pr33], [#40][pr40], [#52][pr52], [#53][pr53], [#54][pr54], [#57][pr57], [#59][pr59], [#58][pr58], [#60][pr60], [#61][pr61], [#65][pr65] |
+| **Katherine Li** ([`kjli03`](https://github.com/kjli03)) | 4 Ops Console and platform | React Ops Console; deployment; landing page | Ops Console: DLQ list, replay and live metrics ([#18][i18], [#55][pr55]). Fixed Postgres crashing on Apple Silicon ([#21][i21]). first k3s deployment plan ([#20][i20]) and public landing page ([#26][i26]). Reviewed and merged [#2][pr2] and [#33][pr33] | [#55][pr55] (open) |
+| **Aaron Jiang** ([`ajiaron`](https://github.com/ajiaron)) | 2 Delivery core | <!-- Aaron: add what you own --> | <!-- Aaron: add your work here --> | |
 
 Sprint goals and dates are in [How we work](#how-we-work); who owns which folder is in [`docs/OWNERSHIP.md`](docs/OWNERSHIP.md).
 
@@ -67,6 +67,7 @@ Every service talks through one Protobuf contract ([`contracts/`](contracts/READ
 
 | Document | Where |
 |---|---|
+| Architecture diagrams, as built (message path, failover, DLQ + AI, chaos tests, tracing, deploy) | [`docs/architecture.md`](docs/architecture.md) |
 | System overview and per-account delivery workflow (diagrams) | [Proposed Architecture](#proposed-architecture) in this README |
 | End-to-end guarantee, hop by hop | [How the end-to-end guarantee works](#how-the-end-to-end-guarantee-works-hop-by-hop) |
 | Graded requirements checklist (what the professor grades, and where) | [Graded Requirements Checklist](#graded-requirements-checklist) |
@@ -80,7 +81,8 @@ Every service talks through one Protobuf contract ([`contracts/`](contracts/READ
 | Local setup and troubleshooting | [`docs/SETUP.md`](docs/SETUP.md) |
 | Who owns what | [`docs/OWNERSHIP.md`](docs/OWNERSHIP.md) |
 | Lane 3 briefing page (adapters, oracle, harness) | [`docs/relayguard-lane3-briefing.html`](docs/relayguard-lane3-briefing.html) |
-| Droplet deployment runbook | `deploy/k3s/README.md`, added with the Ops Console in [#55][pr55] |
+| Deployment runbook (AWS EC2 + k3s, operator console, secrets) | [`deploy/k3s/README.md`](deploy/k3s/README.md) ([#60][pr60]) |
+| Live demo run sheet (checklist, script, fallbacks, Q&A) | [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
 
 ## Failure-test results
 
@@ -112,9 +114,14 @@ make topics             # lists the notifications.* Kafka topics
 
 | UI | URL |
 |---|---|
+| Ops Console (operator actions allowed from this machine, no token needed) | http://localhost:18084 |
+| Oracle report, the five checks (harness profile: started by the failure tests, or `docker compose --profile harness up -d oracle`) | http://localhost:18080/report?format=text |
 | Temporal (namespace `relayguard`) | http://localhost:8233 |
 | Jaeger tracing (after `make up-obs`) | http://localhost:16686 |
-| Toxiproxy API | http://localhost:8474 |
+| Toxiproxy API | http://localhost:8474/proxies |
+| Iggy HTTP API | http://localhost:3000 |
+
+Deployed vs local: the public site and `/jaeger` are on AWS; the operator console is the AWS one reached through an SSH tunnel at `localhost:3001`; the table above is your own Docker Compose stack.
 
 Run the failure tests (results land in `docs/results/<timestamp>/` with a `summary.md`):
 
@@ -165,6 +172,12 @@ TARGET=adapter harness/chaos/run_all.sh   # adapter-level T0, T3, T7 (no worker 
 [pr54]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/54
 [pr55]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/55
 [pr56]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/56
+[pr52]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/52
+[pr58]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/58
+[pr65]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/65
+[pr57]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/57
+[pr60]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/60
+[pr61]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/61
 [i12]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/12
 [i18]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/18
 [i20]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/20
@@ -172,6 +185,8 @@ TARGET=adapter harness/chaos/run_all.sh   # adapter-level T0, T3, T7 (no worker 
 [i26]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/26
 [i45]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/45
 [i50]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/50
+[i24]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/24
+[i27]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/27
 
 ---
 
@@ -240,9 +255,11 @@ RelayGuard provides:
 
 ### System overview
 
+As built and running at https://relayguard.duckdns.org. Step-by-step diagrams (one message's path, duplicate blocking, failover, DLQ and AI approval, chaos tests, tracing, k3s deploy): [`docs/architecture.md`](docs/architecture.md).
+
 ```mermaid
 flowchart TB
-    subgraph L1["① Producers — different teams, different languages"]
+    subgraph L1["① Producers: different teams, different languages"]
         direction LR
         CB["Core Banking<br/>(Java)"]
         FR["Fraud Engine<br/>(Python)"]
@@ -251,24 +268,25 @@ flowchart TB
 
     subgraph L2["② Ingest"]
         direction LR
-        IG[("Apache Iggy<br/>ingest streams")]
-        BR["Ingest Bridge (Go)<br/>validate + dedup"]
+        IG[("Apache Iggy<br/>relayguard/requests · persisted")]
+        BR["Ingest Bridge (Go)<br/>dedup on event_id · kill switch"]
         IG --> BR
     end
 
     subgraph L3["③ Event backbone"]
         direction LR
-        K1[("Kafka<br/>notifications.requested")]
-        K2[("Kafka<br/>notifications.status")]
+        K1[("Kafka<br/>notifications.requested<br/>key = account_id")]
         DLQ[("Kafka<br/>notifications.dlq")]
     end
 
     subgraph L4["④ Durable delivery"]
         direction LR
         TS[["Temporal Server"]]
-        DW["Delivery Worker (Go)<br/>1 workflow per account"]
+        DW["Delivery Worker ×2 (Go)<br/>1 workflow per account"]
         TS <--> DW
     end
+
+    TP{{"Toxiproxy<br/>fault injection"}}
 
     subgraph L5["⑤ Channel adapters"]
         direction LR
@@ -277,26 +295,27 @@ flowchart TB
         PUSH["Push / Email<br/>(Node.js)"]
     end
 
-    PH(["📱 Customer"])
+    OR["Oracle (Python)<br/>plays the provider · grades every run"]
 
     L1 --> IG
     BR --> K1
     K1 --> DW
-    DW --> L5
-    DW -. "retries exhausted" .-> DLQ
-    DW --> K2
-    L5 --> PH
+    DW --> TP --> L5 --> OR
+    DW -. "all channels failed" .-> DLQ
 
     subgraph SIDE["Shared platform"]
         direction TB
-        DB[("PostgreSQL · AWS RDS<br/>idempotency keys · audit log")]
-        UI["Ops Console (React)<br/>timeline · DLQ · replay"]
-        OT["OpenTelemetry · Grafana"]
+        DB[("PostgreSQL<br/>dedup keys · delivery ledger · dead letters · audit")]
+        UI["Ops Console (React)<br/>public read-only + private operator"]
+        AG["DLQ agent (Gemini)<br/>suggests · human approves"]
+        OT["OpenTelemetry → Jaeger<br/>(IBM Instana trial)"]
     end
 
     BR --- DB
     DW --- DB
-    UI -. "idempotent replay" .-> K1
+    UI --- DB
+    UI -.- AG
+    UI -. "approved replay, same event_id" .-> TS
 ```
 
 ### Delivery workflow (per account)
@@ -424,7 +443,7 @@ What the professor grades, and where each item is covered in this project:
 | 4 | OWASP | OWASP Top 10 mapped to our controls, plus OWASP LLM risks for the agent | [Security and OWASP](#security-and-owasp) |
 | 5 | Token economics | Tokens and cost per DLQ item, daily budget, cost-saving strategies | [Token Economics](#token-economics) |
 | 6 | PostgreSQL | Idempotency keys, delivery audit log, DLQ metadata | [Proposed Technology](#proposed-technology) |
-| 7 | Live one-node deploy, publicly accessible | Single-node deployment; only the Ops Console is public | [Deployment](#deployment) |
+| 7 | Live one-node deploy, publicly accessible | https://relayguard.duckdns.org: one AWS EC2 server running k3s; only the Ops Console and Jaeger UI are public | [Deployment](#deployment) |
 | 8 | Failure demo: consumer down → retries + DLQ → recovery | Tests T1 (consumer down) and T5 (poison message → DLQ → replay) | [Failure-testing plan](#failure-testing-plan-for-the-nov-30-review) |
 
 ### Design Thinking (Stanford d.school / IDEO)
@@ -612,12 +631,14 @@ approval. Caching and batching are future optimizations.
 
 ### Deployment
 
-- **Primary live demo:** one Ubuntu droplet running k3s; expose only the Ops Console through Traefik and Let's Encrypt HTTPS.
-- **Fallback:** Docker Compose with Caddy on the droplet; Caddy is the only service bound publicly on ports 80/443.
-- **Public console:** no login for the class demo; `PUBLIC_DEMO=true` disables replay, producer-control, and agent-write endpoints. Three bounded buttons refresh the view, run a fixed three-event smoke test, and open the Oracle report.
-- **Worker load sharing:** deploy three delivery-worker replicas in the same Kafka consumer group. Kafka partitions are assigned across group members; the topic needs at least three partitions to keep all three busy.
-- **Deployment steps and current Lane 2 image prerequisite:** see [the k3s deployment runbook](deploy/k3s/README.md).
-- **Cost:** use a low-cost droplet; shut it down after the demo.
+- **Live demo:** https://relayguard.duckdns.org on one AWS EC2 server (`m7i-flex.large`, 2 vCPU, 8 GB, Ubuntu 24.04, us-east-2) running k3s. Elastic IP with DuckDNS for the name; Traefik with a Let's Encrypt certificate for HTTPS. Only ports 22 (allow-listed IPs), 80 and 443 are open ([#60][pr60]).
+- **What is public:** the Ops Console and the Jaeger UI (`/jaeger`). Kafka, Iggy, Postgres, Temporal, the adapters and the oracle stay inside the cluster.
+- **Public console:** no login; `PUBLIC_DEMO=true` makes it read-only (replay, producer controls and agent approval return 403). The only write is the bounded "Send test messages" button: 3 events, then a 30-second cooldown.
+- **Operator console:** a second, private copy of the console with operator actions on (replay, kill switch, Ask the AI assistant, approve). It is not in the Ingress; operators reach it over SSH and sign in with the operator token.
+- **Worker load sharing:** two delivery-worker replicas share one Kafka consumer group, so partitions are split between them and rebalance if one dies; two Ops Console replicas sit behind one Service. PodDisruptionBudgets keep at least one of each up.
+- **Fallback:** the same stack runs locally with Docker Compose ([Run it locally](#run-it-locally)).
+- **Steps, secrets and the operator console:** [the k3s deployment runbook](deploy/k3s/README.md). Live demo script: [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md).
+- **Cost:** about $2.40 a day (instance, Elastic IP, disk) from AWS credits; stop the instance when it is not needed.
 
 ### Course Module Mapping (additions)
 
