@@ -100,6 +100,50 @@ Keep talking while you fix it; every problem below has a 30-second fix or a fall
 | Public site does not load | Wi-Fi, or the server stopped | Try the hotspot; if still down, show the before/after screenshots in PR #61 and the Oracle results in the report |
 | A command starts with a missing letter ("udo", "sh -i") | oh-my-zsh update prompt ate the first character | Press Enter on an empty line, then retype the command |
 
+## AWS console, security group and Jaeger (Pooja)
+
+**In setup (2 minutes):** in browser tab 3, sign in to the AWS console, check the region (top right) says **Ohio (us-east-2)**, open **EC2 → Instances**, type `relayguard` in the search box and leave it there. Open tab 4 at https://relayguard.duckdns.org/jaeger and leave it on Search. That way no password is ever typed on screen.
+
+**A. EC2 instance (about 40 seconds)**
+
+| # | Click | Point at | Say |
+| --- | --- | --- | --- |
+| A1 | Tab 3 (Instances, filtered to `relayguard`) | The one row **relayguard-273**, state **Running** | "This is our server on AWS. Everything you just saw runs here." |
+| A2 | Click the **Instance ID** link (i-…) | **Details**: Instance type m7i-flex.large, Availability Zone us-east-2…, Elastic IP 77.113.109.110 | "One EC2 machine, 2 CPUs and 8 GB, in Ohio, paid from AWS credits, about $2.40 a day. The Elastic IP is a fixed address that never changes, so relayguard.duckdns.org always points here." |
+| A3 | Optional: **Monitoring** tab | The CPU graph | "It is mostly idle: the whole system uses about 5 to 10 percent CPU." |
+
+**B. Security group (about 30 seconds)**
+
+| # | Click | Point at | Say |
+| --- | --- | --- | --- |
+| B1 | **Security** tab (next to Details) | Security groups: relayguard-273-sg | "This is the firewall around the server." |
+| B2 | Click **relayguard-273-sg** → **Inbound rules** tab | HTTP 80 and HTTPS 443 from 0.0.0.0/0; SSH 22 from a few /32 addresses | "Only three doors are open. 80 and 443 are the public website, open to everyone. 22 is SSH, our admin login, and it only accepts a few approved addresses: ours. Nobody else on the internet can even try to log in." |
+| B3 | Nothing to click | none | "The operator console has no public address at all. I reach it through an encrypted SSH tunnel, which is why the public site is read-only and safe to share." |
+
+If asked about **Outbound rules**: "Outbound is the server calling out, to Gemini, Let's Encrypt for the HTTPS certificate, and DuckDNS. It is AWS's default, allow all outbound."
+
+Careful: the SSH rows show your home and hotspot IPs. Point at the **Port** column, do not zoom into **Source**, and move on. Never click IAM, Billing, Key pairs or **Edit inbound rules** on screen; add the classroom IP before the demo.
+
+**C. Jaeger (about 60 seconds, after Beat 2 or in Q&A)**
+
+Trace 1, a normal delivery (the message from the Beat 2 click):
+
+| # | Click | Point at | Say |
+| --- | --- | --- | --- |
+| C1 | Tab 4, Jaeger Search: **Service** `ingest-bridge` → **Find Traces** | The trace list, newest at the top | "Every notification leaves a trace. This one is from the test click a minute ago." |
+| C2 | Click the **top trace** | bridge.process → worker.handoff → delivery.attempt sms_primary → POST /send (SMS adapter) → POST /sms (oracle) | "One message, one trace, across five services in Go, Ruby and Python. You can see how long each hop took; this is how we found where our latency goes." |
+| C3 | Click the **delivery.attempt** bar → **Tags** | `relayguard.event_id`, `relayguard.provider = sms_primary`, `relayguard.accepted = true` | "Each step records the message ID and which provider took it, but never the phone number or message text." |
+
+Trace 2, a failover (d7aecc65, the message approved in Beat 4):
+
+| # | Click | Point at | Say |
+| --- | --- | --- | --- |
+| C4 | Search: **Service** `delivery-worker`, **Tags** `relayguard.account_id=lg-park1206-0002` → **Find Traces** → open it | delivery.attempt sms_primary (error) → sms_secondary (error) → push (error) → delivery.dead_letter | "Here every provider was down. The trace shows the failover in order: main SMS, backup SMS, push, and only then it parks the message for a human. That is the message I approved in the console." |
+
+If C4 finds nothing, set **Lookback** to Last 2 days; if still nothing, skip it. Trace 1 alone is enough.
+
+**Order on the day:** Beat 4 → A → B → terminal `deploy/k3s/show.sh deploy` → GitHub `deploy/k3s/manifests/`. Jaeger goes right after Beat 2 ("here is that test message's trace") or in Q&A.
+
 ## Show the internals (only if asked)
 
 Not part of the 6-minute script. Use it when someone asks "how do you know?" or "show me Kafka".
