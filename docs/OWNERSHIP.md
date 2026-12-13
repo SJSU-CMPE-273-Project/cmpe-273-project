@@ -11,9 +11,9 @@ Fill in names, then each person works in their own folder and opens PRs.
 | Delivery Worker | `services/delivery-worker-go` | Go | | T2, T4, T5, T6 |
 | SMS Adapter (×2) | `services/sms-adapter-ruby` | Ruby | Pooja | T1, T6 |
 | Push / Email Adapter | `services/push-email-adapter-node` | Node.js | Pooja | fallback |
-| Ops Console | `services/ops-console-react` | TypeScript | | DLQ replay |
+| Ops Console | `services/ops-console-react` | TypeScript | Katherine and Pooja | DLQ replay, public demo, UI/build tests |
 | Harness (load, chaos, oracle) | `harness/` | any | Pooja | runs T1–T7 |
-| Platform / compose / AWS | `infra/`, `docker-compose.yml` | — | | AWS deploy |
+| Platform / compose / AWS | `infra/`, `docker-compose.yml`, `deploy/` | — | Katherine and Pooja | Apple Silicon/PostgreSQL, local Compose, k3s/Caddy/AWS deployment |
 | Contract | `contracts/` | Protobuf | **whole team** | — |
 
 ## Milestones to the Nov 30 review

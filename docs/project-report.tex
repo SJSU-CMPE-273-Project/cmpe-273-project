@@ -932,13 +932,21 @@ Ruby producers, the ingest bridge, the Temporal delivery worker with
 retries, breakers, failover, DLQ and replay, and the Gemini DLQ
 assistant. Aaron Jiang worked on OpenTelemetry tracing in the delivery
 worker, verified unit tests, retry and failover visibility, and fault tolerance during observability outages. Katherine Li
-built the React operations console, fixed PostgreSQL on Apple Silicon,
-prepared the first k3s manifests and the landing page. Pooja Singh wrote
-the proposal and platform scaffold (Compose stack, Protobuf contract,
-schema), built the Ruby SMS adapters and Node.js push/email adapter, the
-oracle, load generator and chaos scripts T0--T8, ran and reported the
-failure tests, redesigned the console around the system's guarantees,
-and deployed the system on AWS k3s with the private operator console.
+built the React and Express operations console, including live delivery
+metrics, account timelines, DLQ history, replay controls, producer
+guardrails, public-demo behavior and private/operator authorization.
+She redesigned the console as a mission-control dashboard with animated
+message-flow visualization, Oracle guarantee cards, responsive layouts
+and accessibility-oriented interface updates; she also built the public
+landing page, project overview, standalone SVG logo and favicon. She
+fixed PostgreSQL startup and host-port conflicts on Apple Silicon,
+prepared the k3s/Caddy deployment and Docker image publishing workflow,
+updated the AWS deployment documentation, and presented the live-demo
+segment. Pooja Singh wrote the proposal and platform scaffold (Compose
+stack, Protobuf contract, schema), built the Ruby SMS adapters and
+Node.js push/email adapter, the oracle, load generator and chaos scripts
+T0--T8, ran and reported the failure tests, and deployed the system on
+AWS k3s with the private operator console.
 
 \section{IX. Conclusion}\label{ix.-conclusion}
 
