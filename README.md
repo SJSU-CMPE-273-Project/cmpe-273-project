@@ -6,9 +6,27 @@ RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) 
 
 **Status (Dec 6, 2026):** the full pipeline runs end to end: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. It is **live at https://relayguard.duckdns.org** on one AWS EC2 server running k3s ([#60][pr60]), with a read-only public Ops Console ([#61][pr61]) and a private operator console for replay and the Gemini DLQ assistant. Failure tests T1–T6 pass with **0 lost, 0 duplicate and 0 out-of-order deliveries** (full T0–T8 rerun on `main` on Dec 3, [#59][pr59]). Still open: end-to-end latency at normal load (T0) and draining a 10× burst (T7, [#50][i50]); Instana observability (free trial started Dec 6, [#24][i24]); the IEEE report ([#27][i27]). Final demo: Dec 7, 2026.
 
+## Deliverables
+
+Everything to grade the project, in one place.
+
+| Deliverable | Link |
+|---|---|
+| 📄 **Final report** (IEEE conference paper, PDF) | [`docs/report/RelayGuard-IEEE-Final-Report.pdf`](docs/report/RelayGuard-IEEE-Final-Report.pdf) |
+| 🌐 **Live app** (public, read-only Ops Console) | https://relayguard.duckdns.org |
+| 🔍 **Traces** (Jaeger) | https://relayguard.duckdns.org/jaeger |
+| 🎥 **Recorded demo** | _Link coming_ |
+| 🖥️ **Presentation slides** | _Link coming_ |
+| 📊 **Failure-test results** (T0–T8) | [Failure-test results](#failure-test-results) · [`docs/results/results-tables.md`](docs/results/results-tables.md) |
+| 🎬 **Live demo script** | [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
+| 💻 **Code and how to run it** | This repository · [Run it locally](#run-it-locally) · [AWS deployment runbook](deploy/k3s/README.md) |
+
 ## Contents
 
+- [Deliverables](#deliverables)
 - [At a glance](#at-a-glance)
+- 📄 [Final report (IEEE PDF)](docs/report/RelayGuard-IEEE-Final-Report.pdf)
+- [Why RelayGuard](#why-relayguard) · [How it compares](#how-it-compares) · [Key terms](#key-terms)
 - [Team and contributions](#team-and-contributions)
 - [Services](#services)
 - [Documents and diagrams](#documents-and-diagrams)
@@ -29,7 +47,64 @@ RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) 
 | **Work tracking** | GitHub [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) (one per task, labelled `lane-1` … `lane-4` or `team`) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones) (one per sprint). See [How we work](#how-we-work) |
 | **Live demo** | **Public (anyone):** https://relayguard.duckdns.org (Ops Console, read-only) · [/jaeger](https://relayguard.duckdns.org/jaeger) (traces). **Private (operator):** http://localhost:3001 after running `deploy/k3s/operator-console.sh` (SSH tunnel + operator token; replay, kill switch, Ask AI, approve). **Local (Docker Compose):** see [Run it locally](#run-it-locally). One AWS EC2 server running k3s ([#60][pr60]); runbook in [`deploy/k3s/README.md`](deploy/k3s/README.md), demo script in [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
 | **Stack** | Apache Iggy, Apache Kafka, Temporal, PostgreSQL, Protobuf; services in Go, Java, Python, Ruby, Node.js and TypeScript/React; Toxiproxy for fault injection; OpenTelemetry + Jaeger for tracing |
+| **Final report** | 📄 IEEE conference paper (PDF, 7 pages): [`docs/report/RelayGuard-IEEE-Final-Report.pdf`](docs/report/RelayGuard-IEEE-Final-Report.pdf) |
 | **Main claim** | One idempotency key from source event to provider call, plus one durable Temporal workflow per account, gives exactly-once, in-order delivery through crashes, replays and outages |
+
+## Why RelayGuard
+
+**A fraud alert that arrives twice, out of order or not at all costs a bank money and trust.** Most messaging tools promise to *try*. RelayGuard promises that every alert reaches the customer's phone **once, in order, or is accounted for**, and it proves that with an independent judge on every test run.
+
+- **Zero duplicates and zero order violations in every failure test**, including a `kill -9` of the delivery worker mid-send, a re-publish of 1,000 events and a 45-second provider outage ([results](#failure-test-results)).
+- **Fails over in 0.44 s** from the primary SMS provider to a second provider, then to push or email, without sending the same alert twice.
+- **Never guesses on an unclear send.** If a send timed out, RelayGuard retries the *same* provider with the *same* idempotency key, so the provider absorbs it if the first try got through.
+- **Dead letters aren't a dead end.** Failed alerts keep their full history; an AI assistant suggests replay, discard or escalate, a human approves, and replay is exactly once.
+- **Polyglot like a real bank:** Java, Python and Ruby producers publish to one Protobuf contract; RelayGuard owns delivery as a shared platform.
+- **Live on AWS**, with one trace per message in Jaeger from the ingest bridge to the fake phone.
+
+### How it compares
+
+These products are production services at a scale we don't claim. RelayGuard focuses on the guarantee they usually leave to the customer: **in order for each customer, the effect of exactly once even through retries and failover, and an independent check that proves it.**
+
+| Product | What it does well | What RelayGuard adds |
+|---|---|---|
+| **Twilio, Vonage, Sinch, Infobip, Plivo** (SMS providers) | Send the message; retry inside their own network | Failover to a *different* provider, then to push or email, without a duplicate text |
+| **Courier, Knock, Novu, SuprSend** (notification platforms) | One API for every channel, routing, templates | Strict per-customer order, and a safe answer to "did it send or not?" instead of at-least-once retries |
+| **AWS SNS, Firebase Cloud Messaging** | Cheap delivery at huge scale | SNS standard topics deliver at least once with no per-customer order; RelayGuard dedups and orders |
+| **Braze, Customer.io, OneSignal** | Marketing and engagement messaging | Built for critical alerts: fraud alerts and OTPs with a time-to-live that is enforced |
+| **Svix, Hookdeck** (webhook delivery) | Retries, dead-letter queue, replay | The same reliability ideas applied to SMS, push and email to a person, plus an AI-assisted, human-approved DLQ |
+| **Temporal, AWS Step Functions** | Durable workflow engines | These are building blocks, not products: RelayGuard *uses* Temporal for its delivery saga |
+| **Netflix RENO, LinkedIn Air Traffic Controller** (in-house) | Notification platforms for one company | Similar goals, published as engineering blogs; RelayGuard is open, testable end to end, and graded by an oracle |
+
+## Key terms
+
+**Identifiers: what each one is for**
+
+| ID | Created by | Used for |
+|---|---|---|
+| `event_id` (UUID) | Producer | Dedup at the ingest bridge (unique key in Postgres), the provider `Idempotency-Key`, the oracle's duplicate check, and the DLQ replay workflow ID `delivery-replay/<event_id>` |
+| `account_id` | Producer | Kafka partition key (one customer's messages share a partition) and the **Temporal workflow ID**: one workflow per account, so its messages go out one at a time |
+| `sequence` | Producer (single sequence owner) | Per-customer order. Gaps are allowed; going backwards is not |
+| `traceparent` (W3C trace context) | Producer | OpenTelemetry: one trace per message in Jaeger. The producers stamp it; spans start at the ingest bridge ([#7](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues/7) adds producer spans) |
+| Iggy and Kafka partition + offset | The brokers | Crash recovery: the bridge resumes from saved offsets; the worker commits a Kafka offset only after Temporal accepts the message |
+| `provider_message_id` | Provider (the oracle) | Proof that a retry was absorbed: an idempotent replay returns the same ID |
+| Temporal run ID | Temporal | One run of an account's workflow |
+
+**Concepts**
+
+| Term | In RelayGuard |
+|---|---|
+| **Happy path** | Normal traffic with nothing broken: test **T0 Baseline** (20 events/s for 60 s, no fault). Every other test (T1–T8) injects a fault |
+| **Saga** | The per-account Temporal workflow is a saga that recovers *forward*: retry with jitter → circuit breaker → failover (SMS primary → SMS secondary → push or email) → dead-letter queue. There is no rollback step, because an SMS can't be unsent; every step is recorded in the Postgres ledger and audit log instead. Two-phase commit was rejected for the same reason: a provider can't take part in it |
+| **Idempotency key** | The `event_id`, sent as the `Idempotency-Key` header. A provider that sees the same key twice delivers once |
+| **Effectively exactly once** | Exactly-once over an unreliable network is impossible in theory. RelayGuard gets the *effect*: at-least-once retries plus dedup by `event_id` at the bridge and at the provider |
+| **Ambiguous send** | A send that timed out or crashed mid-call, so nobody knows if it went through. RelayGuard pins the retry to the same provider and key instead of failing over |
+| **Circuit breaker** | Stops calling a provider that keeps failing, so the workflow fails over quickly instead of waiting on timeouts |
+| **Dead-letter queue (DLQ)** | Where a message goes after every channel's retry budget is used up. It keeps the failure history and can be replayed exactly once after a human approves |
+| **Consumer group** | The two delivery-worker replicas share one Kafka consumer group: partitions are split between them, and Kafka rebalances if one dies |
+| **Oracle (fake phone)** | One Python service that plays **every** provider (SMS primary, SMS secondary, push, email) behind Toxiproxy, and grades each run on no loss, no duplicates, per-account order, latency and no late delivery. It counts only its own receipts, never the worker's word, and never stores phone numbers or message text ([oracle README](harness/oracle/README.md)) |
+| **Reconciliation** | (1) After each run the oracle compares the events producers sent with its own receipts plus the expired and dead-lettered rows in Postgres: every event must be delivered, expired or dead-lettered, never missing. (2) Before a DLQ replay, the worker first looks for an existing replay workflow for that event, even a finished one, so a crash or double click can't send twice |
+| **Toxiproxy** | A proxy between the adapters and the oracle that injects outages, latency and dropped connections for the failure tests |
+| **EC2 `m7i-flex.large`** | The AWS server the live demo runs on: 2 vCPU, 8 GB RAM, us-east-2 (Ohio), running k3s (lightweight Kubernetes). "Flex" instances are AWS's lower-cost general-purpose type for workloads that don't need full CPU all the time. About $2.40 a day ([Deployment](#deployment)) |
 
 ## Team and contributions
 
@@ -67,6 +142,7 @@ Every service talks through one Protobuf contract ([`contracts/`](contracts/READ
 
 | Document | Where |
 |---|---|
+| **Final report (IEEE conference paper, PDF)** | [`docs/report/RelayGuard-IEEE-Final-Report.pdf`](docs/report/RelayGuard-IEEE-Final-Report.pdf) |
 | Architecture diagrams, as built (message path, failover, DLQ + AI, chaos tests, tracing, deploy) | [`docs/architecture.md`](docs/architecture.md) |
 | System overview and per-account delivery workflow (diagrams) | [Proposed Architecture](#proposed-architecture) in this README |
 | End-to-end guarantee, hop by hop | [How the end-to-end guarantee works](#how-the-end-to-end-guarantee-works-hop-by-hop) |
