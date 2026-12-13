@@ -237,6 +237,36 @@ About $2.40/day (instance + Elastic IP + disk), paid from AWS credits. Stop the
 instance when it is not needed; the Elastic IP and PVC data survive a stop/start.
 >>>>>>> d3bded331804a11eea16521ce0cc3271f473ea28
 
+## Grader console (temporary, for grading)
+
+The professor asked not to sign in, so the grader console is a middle path between the
+read-only public site and the team's operator console: the same operator screens
+(replay, kill switch, Ask the AI assistant, approve), opened **already signed in** from a
+private link.
+
+- **URL:** https://grader.relayguard.duckdns.org/console (only while it is turned on).
+- **Private link:** `https://grader.relayguard.duckdns.org/console/#token=...&operator=Professor`.
+  The page reads the token from the part after `#`, which browsers never send to the
+  server (so it is not in access logs), then removes it from the address bar. The token
+  stays only in that page's memory: a reload or Sign out needs the link again.
+- **Its own token** (Secret `relayguard-grader`), separate from the team's operator token.
+  Turning it off does not change the team's access.
+- **Same limits as the operator console:** 20 replays a day, 100k Gemini tokens a day,
+  synthetic data only. Every action is in `ops_audit` under the grader's name.
+- **Real switches:** the producer kill switch and guardrails really change the shared
+  pipeline (the public site too). Say so when sending the link.
+- **Not applied by `deploy.sh`:** `grader/grader.yaml` lives outside `manifests/`.
+
+```bash
+deploy/k3s/grader.sh on     # create the token once, deploy, copy the private link to the clipboard
+deploy/k3s/grader.sh link   # copy the link again
+deploy/k3s/grader.sh off    # after grading: remove it; the old link stops working
+```
+
+The link is copied, never printed. Send it to the professor privately (email), never in
+the README, a PR or a team channel. The console image must include the sign-in-from-link
+change (rebuild with `build-images.sh` after merging).
+
 ## Public viewers: operator console, Kafka UI, Iggy Web UI, Temporal UI, Postgres
 
 `manifests/70-viewers.yaml` puts five more screens on public HTTPS URLs (DuckDNS resolves every

@@ -15,6 +15,21 @@ async function request(path, options = {}, token) {
   return body;
 }
 
+// Sign in from a private link: https://host/#token=...&operator=Name
+// The part after # is never sent to the server, so the token stays out of access logs.
+// Read it once when the page loads, then remove it from the address bar and history.
+// The token stays only in this page's memory, like a pasted one: a reload signs out.
+function readLinkSignIn() {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const linkToken = params.get('token') || '';
+  if (!linkToken) return '';
+  const name = (params.get('operator') || '').trim().slice(0, 100);
+  if (name) localStorage.setItem('relayguard_operator', name);
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  return linkToken;
+}
+const linkToken = readLinkSignIn();
+
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 8 });
 function dollars(value) {
   return usd.format(Number(value || 0));
@@ -108,7 +123,7 @@ function App() {
   const [notice, setNotice] = useState('');
   const [publicDemo, setPublicDemo] = useState(false);
   const [operatorTokenRequired, setOperatorTokenRequired] = useState(false);
-  const [token, setToken] = useState('');
+  const [token, setToken] = useState(linkToken);
   const [connected, setConnected] = useState(false);   // the server accepted the token
   const [operator, setOperator] = useState(localStorage.getItem('relayguard_operator') || 'operator');
   const [demoStatus, setDemoStatus] = useState({ active: false, cooldown_seconds: 0 });
@@ -153,7 +168,9 @@ function App() {
       if (error.message === 'unauthorized') {
         // Stop retrying with a token the server refused, and show the form again.
         setToken(''); setConnected(false);
-        return setNotice('That token was not accepted. Copy it again and paste it in Operator token.');
+        return setNotice(linkToken && token === linkToken
+          ? 'This sign-in link is no longer valid. Ask the team for a new one.'
+          : 'That token was not accepted. Copy it again and paste it in Operator token.');
       }
       setNotice(error.message);
     }

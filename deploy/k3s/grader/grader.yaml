@@ -1,0 +1,103 @@
+# Grader console: a temporary copy of the operator console for the professor, at
+# https://grader.relayguard.duckdns.org. The professor asked not to sign in, so the
+# private link from deploy/k3s/grader.sh opens it already signed in (#token=... in the
+# link, read by the page and never sent to the server).
+#
+# Middle path between the read-only public site and the team's operator console:
+#   - its own token (Secret relayguard-grader), separate from the team's operator token,
+#     so it can be turned off without touching the team's access;
+#   - same limits as the operator console: 20 replays a day, 100k Gemini tokens a day,
+#     synthetic data only, every action in ops_audit under the grader's name;
+#   - NOT in deploy/k3s/manifests/, so deploy.sh never applies it. Turn it on and off
+#     with deploy/k3s/grader.sh on | link | off, and turn it off after grading.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-console-grader
+  namespace: relayguard
+spec:
+  selector: { app: ops-console-grader }
+  ports:
+    - { name: http, port: 3000 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-console-grader
+  namespace: relayguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: ops-console-grader }
+  template:
+    metadata:
+      labels: { app: ops-console-grader }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: ops-console
+          image: relayguard/ops-console:main
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PORT, value: "3000" }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: postgres-password } }
+            - name: DATABASE_URL
+              value: postgresql://relayguard:$(POSTGRES_PASSWORD)@postgres:5432/relayguard
+            # Operator mode with the grader's own token.
+            - { name: PUBLIC_DEMO, value: "false" }
+            - name: OPERATOR_TOKEN
+              valueFrom: { secretKeyRef: { name: relayguard-grader, key: token } }
+            - { name: REPLAY_DAILY_CAP, value: "20" }
+            - { name: AGENT_PROMPT_VERSION, value: dlq-v2 }
+            - { name: AGENT_PROVIDER, value: gemini }
+            - name: GEMINI_API_KEY
+              valueFrom: { secretKeyRef: { name: relayguard-secrets, key: gemini-api-key, optional: true } }
+            - { name: AGENT_DAILY_TOKEN_BUDGET, value: "100000" }
+            - name: ORACLE_URL
+              valueFrom: { configMapKeyRef: { name: relayguard-config, key: ORACLE_URL } }
+            - { name: DEMO_TRIGGER_URL, value: "http://demo-trigger:8099" }
+          ports:
+            - { name: http, containerPort: 3000 }
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 30m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: relayguard-grader
+  namespace: relayguard
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.middlewares: relayguard-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - grader.relayguard.duckdns.org
+      secretName: relayguard-grader-tls
+  rules:
+    - host: grader.relayguard.duckdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: ops-console-grader, port: { number: 3000 } }
