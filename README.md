@@ -16,7 +16,7 @@ Everything to grade the project, in one place.
 | 🌐 **Live app** (public, read-only Ops Console) | https://relayguard.duckdns.org |
 | 🔍 **Traces** (Jaeger) | https://relayguard.duckdns.org/jaeger |
 | 🎥 **Recorded demo** | _Link coming_ |
-| 🖥️ **Presentation slides** | _Link coming_ |
+| 🖥️ **Presentation slides** | https://docs.google.com/presentation/d/1fsp5XVNoA3ldmRdogUnLxgPQnJGbp2SZxnHvZQ9DB0o/edit?usp=sharing |
 | 📊 **Failure-test results** (T0–T8) | [Failure-test results](#failure-test-results) · [`docs/results/results-tables.md`](docs/results/results-tables.md) |
 | 🎬 **Live demo script** | [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
 | 💻 **Code and how to run it** | This repository · [Run it locally](#run-it-locally) · [AWS deployment runbook](deploy/k3s/README.md) |
