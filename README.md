@@ -6,8 +6,24 @@ RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) 
 
 **Status (Dec 6, 2026):** the full pipeline runs end to end: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. It is **live at https://relayguard.duckdns.org** on one AWS EC2 server running k3s ([#60][pr60]), with a read-only public Ops Console ([#61][pr61]) and a private operator console for replay and the Gemini DLQ assistant. Failure tests T1–T6 pass with **0 lost, 0 duplicate and 0 out-of-order deliveries** (full T0–T8 rerun on `main` on Dec 3, [#59][pr59]). Still open: end-to-end latency at normal load (T0) and draining a 10× burst (T7, [#50][i50]); Instana observability (free trial started Dec 6, [#24][i24]); the IEEE report ([#27][i27]). Final demo: Dec 7, 2026.
 
+## Deliverables
+
+Everything to grade the project, in one place.
+
+| Deliverable | Link |
+|---|---|
+| 📄 **Final report** (IEEE conference paper, PDF) | [`docs/report/RelayGuard-IEEE-Final-Report.pdf`](docs/report/RelayGuard-IEEE-Final-Report.pdf) |
+| 🌐 **Live app** (public, read-only Ops Console) | https://relayguard.duckdns.org |
+| 🔍 **Traces** (Jaeger) | https://relayguard.duckdns.org/jaeger |
+| 🎥 **Recorded demo** | _Link coming_ |
+| 🖥️ **Presentation slides** | _Link coming_ |
+| 📊 **Failure-test results** (T0–T8) | [Failure-test results](#failure-test-results) · [`docs/results/results-tables.md`](docs/results/results-tables.md) |
+| 🎬 **Live demo script** | [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
+| 💻 **Code and how to run it** | This repository · [Run it locally](#run-it-locally) · [AWS deployment runbook](deploy/k3s/README.md) |
+
 ## Contents
 
+- [Deliverables](#deliverables)
 - [At a glance](#at-a-glance)
 - 📄 [Final report (IEEE PDF)](docs/report/RelayGuard-IEEE-Final-Report.pdf)
 - [Why RelayGuard](#why-relayguard) · [How it compares](#how-it-compares) · [Key terms](#key-terms)
