@@ -4,8 +4,6 @@
 
 RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) from producer teams in Java, Python and Ruby to the customer's phone with **no loss, no duplicates and per-customer order**, even when workers crash, providers go down or traffic spikes. Every claim is checked by a failure-test harness and an oracle that plays the customer's phone.
 
-**Status (final submission, Dec 14, 2026):** the full pipeline runs end to end: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. It is **live at https://relayguard.duckdns.org** on one AWS EC2 server running k3s ([#60][pr60]), with a read-only public Ops Console ([#61][pr61]), a private operator console for replay and the Gemini DLQ assistant, and OpenTelemetry traces in Jaeger. **7 of 9 failure tests pass** ([#59][pr59]), and no test produced a duplicate or out-of-order delivery. The two that miss are about speed: end-to-end latency at normal load (T0) and draining a 10× burst in its 2-minute window (T7, [#50][i50]). The report, recorded demo and slides are in [Deliverables](#deliverables).
-
 ## Deliverables
 
 Everything to grade the project, in one place.
@@ -21,9 +19,13 @@ Everything to grade the project, in one place.
 | 🎬 **Live demo script** | [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
 | 💻 **Code and how to run it** | This repository · [Run it locally](#run-it-locally) · [AWS deployment runbook](deploy/k3s/README.md) |
 
+## Status
+
+**Final submission, Dec 14, 2026.** The full pipeline runs end to end: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. It is **live at https://relayguard.duckdns.org** on one AWS EC2 server running k3s ([#60][pr60]), with a read-only public Ops Console ([#61][pr61]), a private operator console for replay and the Gemini DLQ assistant, and OpenTelemetry traces in Jaeger. **7 of 9 failure tests pass** ([#59][pr59]), and no test produced a duplicate or out-of-order delivery. The two that miss are about speed: end-to-end latency at normal load (T0) and draining a 10× burst in its 2-minute window (T7, [#50][i50]).
+
 ## Contents
 
-- [Deliverables](#deliverables)
+- [Deliverables](#deliverables) · [Status](#status)
 - [At a glance](#at-a-glance)
 - 📄 [Final report (IEEE PDF)](docs/report/RelayGuard-IEEE-Final-Report.pdf)
 - [Why RelayGuard](#why-relayguard) · [How it compares](#how-it-compares) · [Key terms](#key-terms)
@@ -110,14 +112,12 @@ These products are production services at a scale we don't claim. RelayGuard foc
 
 Work was split into four lanes, each with its own GitHub label. Shared work (proposal, design thinking, contract, token economics, review slides) was done together.
 
-<!-- Each member: please check your own row before this merges. -->
-
 | Member | Lane | What they own | Highlights | Merged PRs |
 |---|---|---|---|---|
 | **Y-Nha Nguyen** ([`ynguyen0`](https://github.com/ynguyen0)), team lead | 1 Ingest and producers; 2 Delivery core; 4 DLQ agent | Java, Python and Ruby producers; Iggy → Kafka ingest bridge; Temporal delivery worker; DLQ ops agent | Producers publish `NotificationRequested` to Iggy with per-account sequence numbers; Iggy init and contract bindings ([#45][i45]). Crash-recoverable ingest bridge. Per-account Temporal workflow, retries with jitter, circuit breakers and failover, 429 / `Retry-After` handling, DLQ with failure history and idempotent replay. Gemini DLQ triage with versioned prompts, eval CI, human-approved replay and daily token budgets | [#31][pr31], [#34][pr34], [#35][pr35], [#36][pr36], [#37][pr37], [#51][pr51], [#56][pr56] |
 | **Pooja Singh** ([`Psinghvisen`](https://github.com/Psinghvisen)) | 3 Adapters and reliability harness | SMS and push/email adapters; oracle; load generator; chaos scripts T0–T8; results; OpenTelemetry tracing; AWS deploy | Wrote the proposal and the platform scaffold (Compose stack, Protobuf contract, schema). Ruby SMS adapters (primary and secondary) behind Toxiproxy with a bulkhead and 429 back pressure. Node push/email adapter as the last fallback channel. Oracle ("fake phone") that grades every run on loss, duplicates, order, latency and TTL. OpenTelemetry tracing across the adapters and oracle ([#3][pr3]) and the ingest bridge and delivery worker ([#58][pr58], closes [#12][i12]). Load generator, one script per failure test, and a one-command runner. Ran the end-to-end tests and wrote up the results ([#40][pr40], [#53][pr53], [#54][pr54], [#59][pr59]). Review fixes on the agent ([#51][pr51]). Deployed the live demo on AWS: k3s on EC2, HTTPS, public read-only console plus a private operator console ([#60][pr60]); this README ([#57][pr57]) | [#1][pr1], [#2][pr2], [#3][pr3], [#29][pr29], [#32][pr32], [#33][pr33], [#40][pr40], [#52][pr52], [#53][pr53], [#54][pr54], [#57][pr57], [#59][pr59], [#58][pr58], [#60][pr60], [#61][pr61], [#65][pr65] |
 | **Katherine Li** ([`kjli03`](https://github.com/kjli03)) | 4 Ops Console and platform | React / Express Ops Console; public demo and landing page; deployment and platform setup | Built the initial Lane 4 Ops Console for live public demo including metrics, account timelines, DLQ history, replay controls, producer guardrails, and public/authorized modes ([#55][pr55]). Built the public landing page, quick-overview section, standalone SVG logo and favicon ([#71][pr71]). Fixed Apple Silicon/PostgreSQL crashes and host-port conflicts ([#21][i21]); prepared k3s/Caddy deployment, Docker image publishing before Pooja's AWS deployment ([#60][pr60], [#65][pr65]). Wrote Ops Console/setup/project-report documentation and live demo segment presentation slides | [#55][pr55], [#60][pr60], [#61][pr61], [#62][pr62], [#65][pr65], [#71][pr71] |
-| **Aaron Jiang** ([`ajiaron`](https://github.com/ajiaron)) | 2 Delivery core | <!-- Aaron: add what you own --> | <!-- Aaron: add your work here --> | |
+| **Aaron Jiang** ([`ajiaron`](https://github.com/ajiaron)) | 2 Delivery core | Tracing review and verification | Reviewed and tested the delivery-worker and ingest-bridge tracing ([#41][pr41], carried into [#58][pr58]): ran the Go 1.25 tests in Docker and checked in Jaeger that one message is one trace end to end, that retries and provider failover get their own spans, and that alerts are still delivered when Jaeger is down. His review asked to keep the T7 intake fix alongside the tracing and to turn tracing on for the adapters and oracle in Compose, with `--build` in the start command; both are in `main`. Prepared the tracing for the planned IBM Instana backend (the trial was never provisioned, so Jaeger is the backend) | |
 
 Sprint goals and dates are in [How we work](#how-we-work); who owns which folder is in [`docs/OWNERSHIP.md`](docs/OWNERSHIP.md).
 
@@ -249,6 +249,7 @@ TARGET=adapter harness/chaos/run_all.sh   # adapter-level T0, T3, T7 (no worker 
 [pr55]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/55
 [pr56]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/56
 [pr52]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/52
+[pr41]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/41
 [pr58]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/58
 [pr65]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/65
 [pr57]: https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/pull/57
