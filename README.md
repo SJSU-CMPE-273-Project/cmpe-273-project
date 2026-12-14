@@ -13,7 +13,7 @@ Everything to grade the project, in one place.
 | 📄 **Final report** (IEEE conference paper, PDF) | [`docs/report/RelayGuard-IEEE-Final-Report.pdf`](docs/report/RelayGuard-IEEE-Final-Report.pdf) |
 | 🌐 **Live app** (public, read-only Ops Console) | https://relayguard.duckdns.org |
 | 🔍 **Traces** (Jaeger) | https://relayguard.duckdns.org/jaeger |
-| 🎥 **Recorded demo** (about 13.5 min) | [Watch or download (MP4, GitHub Release)](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/releases/download/demo-video-2026-12-14/RelayGuard-Group8-demo.mp4) · [Release page](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/releases/tag/demo-video-2026-12-14) |
+| 🎥 **Recorded demo** (about 13.5 min) | [Youtube Demo Link](https://www.youtube.com/watch?v=THCjTcttdxk) · [Release page](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/releases/tag/demo-video-2026-12-14) |
 | 🖥️ **Presentation slides** | https://docs.google.com/presentation/d/1fsp5XVNoA3ldmRdogUnLxgPQnJGbp2SZxnHvZQ9DB0o/edit?usp=sharing |
 | 📊 **Failure-test results** (T0–T8) | [Failure-test results](#failure-test-results) · [`docs/results/results-tables.md`](docs/results/results-tables.md) |
 | 🎬 **Live demo script** | [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
