@@ -105,7 +105,36 @@ metadata:
 spec:
   selector: { app: temporal-ui }
   ports:
-    - { name: http, port: 8080 }
+    # Traffic goes to the csp-fix sidecar (8081), which proxies to the UI on 8080.
+    - { name: http, port: 8080, targetPort: 8081 }
+---
+# Temporal UI 2.34 puts a <meta> Content-Security-Policy in its page: script-src 'strict-dynamic'
+# plus a hash of its inline loader. Current Chrome (Dec 2026) blocks the loader's import() calls
+# under that policy, so the page stays blank. The sidecar below swaps the meta tag for a header
+# policy that allows only this site's own scripts and that same inline loader (by hash).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: temporal-ui-csp-fix
+  namespace: relayguard
+data:
+  default.conf: |
+    server {
+      listen 8081;
+      location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Accept-Encoding "";
+        proxy_buffering off;
+        sub_filter_types text/html;
+        sub_filter_once on;
+        sub_filter '<meta http-equiv="content-security-policy"' '<meta name="csp-moved-to-header"';
+        proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy "script-src 'self' 'sha256-9cePdlpCOocynEAt80+BJmnRZEvZkzjIC4kGLhb5OeA='; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" always;
+      }
+    }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -138,6 +167,30 @@ spec:
           securityContext:
             # The UI writes its config file at startup, which needs the default capabilities.
             allowPrivilegeEscalation: false
+        - name: csp-fix
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          ports:
+            - { name: proxy, containerPort: 8081 }
+          readinessProbe:
+            tcpSocket: { port: proxy }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 5m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: csp-fix-conf, mountPath: /etc/nginx/conf.d }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: csp-fix-conf
+          configMap: { name: temporal-ui-csp-fix }
+        - name: tmp
+          emptyDir: {}
 ---
 # pgweb, a small Postgres browser, signed in as "viewer_ro": a database role that can only
 # SELECT, with read-only transactions and a 5-second statement timeout. pgweb's own
