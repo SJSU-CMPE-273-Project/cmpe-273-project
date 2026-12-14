@@ -4,7 +4,7 @@
 
 RelayGuard delivers bank alerts (fraud alerts, one-time codes, deposit notices) from producer teams in Java, Python and Ruby to the customer's phone with **no loss, no duplicates and per-customer order**, even when workers crash, providers go down or traffic spikes. Every claim is checked by a failure-test harness and an oracle that plays the customer's phone.
 
-**Status (Dec 6, 2026):** the full pipeline runs end to end: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. It is **live at https://relayguard.duckdns.org** on one AWS EC2 server running k3s ([#60][pr60]), with a read-only public Ops Console ([#61][pr61]) and a private operator console for replay and the Gemini DLQ assistant. Failure tests T1–T6 pass with **0 lost, 0 duplicate and 0 out-of-order deliveries** (full T0–T8 rerun on `main` on Dec 3, [#59][pr59]). Still open: end-to-end latency at normal load (T0) and draining a 10× burst (T7, [#50][i50]); Instana observability (free trial started Dec 6, [#24][i24]); the IEEE report ([#27][i27]). Final demo: Dec 7, 2026.
+**Status (final submission, Dec 14, 2026):** the full pipeline runs end to end: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. It is **live at https://relayguard.duckdns.org** on one AWS EC2 server running k3s ([#60][pr60]), with a read-only public Ops Console ([#61][pr61]), a private operator console for replay and the Gemini DLQ assistant, and OpenTelemetry traces in Jaeger. **7 of 9 failure tests pass** ([#59][pr59]), and no test produced a duplicate or out-of-order delivery. The two that miss are about speed: end-to-end latency at normal load (T0) and draining a 10× burst in its 2-minute window (T7, [#50][i50]). The report, recorded demo and slides are in [Deliverables](#deliverables).
 
 ## Deliverables
 
@@ -386,7 +386,7 @@ flowchart TB
         DB[("PostgreSQL<br/>dedup keys · delivery ledger · dead letters · audit")]
         UI["Ops Console (React)<br/>public read-only + private operator"]
         AG["DLQ agent (Gemini)<br/>suggests · human approves"]
-        OT["OpenTelemetry → Jaeger<br/>(IBM Instana trial)"]
+        OT["OpenTelemetry → Jaeger"]
     end
 
     BR --- DB
