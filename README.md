@@ -11,8 +11,8 @@ Everything to grade the project, in one place.
 | Deliverable | Link |
 |---|---|
 | 📄 **Final report** (IEEE conference paper, PDF) | [`docs/report/RelayGuard-IEEE-Final-Report.pdf`](docs/report/RelayGuard-IEEE-Final-Report.pdf) |
-| 🌐 **Live app** (public, read-only Ops Console) | https://relayguard.duckdns.org |
-| 🔍 **Traces** (Jaeger) | https://relayguard.duckdns.org/jaeger |
+| 🌐 **Live app** (public, read-only Ops Console) | Retired Dec 23, 2026, after grading: the AWS server is deleted and its IP released. Watch the [recorded demo](https://www.youtube.com/watch?v=THCjTcttdxk) or [run it locally](#run-it-locally) |
+| 🔍 **Traces** (Jaeger) | Retired with the live app; shown in the [recorded demo](https://www.youtube.com/watch?v=THCjTcttdxk) |
 | 🎥 **Recorded demo** (about 13.5 min) | [Youtube Demo Link](https://www.youtube.com/watch?v=THCjTcttdxk) · [Release page](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/releases/tag/demo-video-2026-12-14) |
 | 🖥️ **Presentation slides** | https://docs.google.com/presentation/d/1fsp5XVNoA3ldmRdogUnLxgPQnJGbp2SZxnHvZQ9DB0o/edit?usp=sharing |
 | 📊 **Failure-test results** (T0–T8) | [Failure-test results](#failure-test-results) · [`docs/results/results-tables.md`](docs/results/results-tables.md) |
@@ -21,7 +21,7 @@ Everything to grade the project, in one place.
 
 ## Status
 
-**Final submission, Dec 14, 2026.** The full pipeline runs end to end: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. It is **live at https://relayguard.duckdns.org** on one AWS EC2 server running k3s ([#60][pr60]), with a read-only public Ops Console ([#61][pr61]), a private operator console for replay and the Gemini DLQ assistant, and OpenTelemetry traces in Jaeger. **7 of 9 failure tests pass** ([#59][pr59]), and no test produced a duplicate or out-of-order delivery. The two that miss are about speed: end-to-end latency at normal load (T0) and draining a 10× burst in its 2-minute window (T7, [#50][i50]).
+**Final submission, Dec 14, 2026.** The full pipeline runs end to end: producers → Iggy → ingest bridge → Kafka → Temporal delivery worker → SMS / push / email adapters. It **ran live on one AWS EC2 server with k3s** ([#60][pr60]) from Dec 4 until Dec 23, 2026, when the server was deleted and its IP address released after grading, with a read-only public Ops Console ([#61][pr61]), a private operator console for replay and the Gemini DLQ assistant, and OpenTelemetry traces in Jaeger. **7 of 9 failure tests pass** ([#59][pr59]), and no test produced a duplicate or out-of-order delivery. The two that miss are about speed: end-to-end latency at normal load (T0) and draining a 10× burst in its 2-minute window (T7, [#50][i50]).
 
 ## Contents
 
@@ -47,7 +47,7 @@ Everything to grade the project, in one place.
 | **Repository** | https://github.com/SJSU-CMPE-273-Project/cmpe-273-project |
 | **Project board** | [RelayGuard Sprint Board](https://github.com/orgs/SJSU-CMPE-273-Project/projects/1): every issue with its lane, sprint and status (Todo, In Progress, Done) |
 | **Work tracking** | GitHub [Issues](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/issues) (one per task, labelled `lane-1` … `lane-4` or `team`) and [Milestones](https://github.com/SJSU-CMPE-273-Project/cmpe-273-project/milestones) (one per sprint). See [How we work](#how-we-work) |
-| **Live demo** | **Public (anyone):** https://relayguard.duckdns.org (Ops Console, read-only) · [/jaeger](https://relayguard.duckdns.org/jaeger) (traces). **Private (operator):** http://localhost:3001 after running `deploy/k3s/operator-console.sh` (SSH tunnel + operator token; replay, kill switch, Ask AI, approve). **Local (Docker Compose):** see [Run it locally](#run-it-locally). One AWS EC2 server running k3s ([#60][pr60]); runbook in [`deploy/k3s/README.md`](deploy/k3s/README.md), demo script in [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
+| **Live demo** | **Retired Dec 23, 2026** (AWS server deleted, IP released); see the [recorded demo](https://www.youtube.com/watch?v=THCjTcttdxk). While live, it had a public read-only Ops Console with Jaeger traces, and a private operator console over an SSH tunnel (replay, kill switch, Ask AI, approve). **Local (Docker Compose):** see [Run it locally](#run-it-locally). It ran on one AWS EC2 server with k3s ([#60][pr60]); runbook to redeploy it in [`deploy/k3s/README.md`](deploy/k3s/README.md), demo script in [`docs/demo/run-sheet.md`](docs/demo/run-sheet.md) |
 | **Stack** | Apache Iggy, Apache Kafka, Temporal, PostgreSQL, Protobuf; services in Go, Java, Python, Ruby, Node.js and TypeScript/React; Toxiproxy for fault injection; OpenTelemetry + Jaeger for tracing |
 | **Final report** | 📄 IEEE conference paper (PDF, 7 pages): [`docs/report/RelayGuard-IEEE-Final-Report.pdf`](docs/report/RelayGuard-IEEE-Final-Report.pdf) |
 | **Main claim** | One idempotency key from source event to provider call, plus one durable Temporal workflow per account, gives exactly-once, in-order delivery through crashes, replays and outages |
@@ -61,7 +61,7 @@ Everything to grade the project, in one place.
 - **Never guesses on an unclear send.** If a send timed out, RelayGuard retries the *same* provider with the *same* idempotency key, so the provider absorbs it if the first try got through.
 - **Dead letters aren't a dead end.** Failed alerts keep their full history; an AI assistant suggests replay, discard or escalate, a human approves, and replay is exactly once.
 - **Polyglot like a real bank:** Java, Python and Ruby producers publish to one Protobuf contract; RelayGuard owns delivery as a shared platform.
-- **Live on AWS**, with one trace per message in Jaeger from the ingest bridge to the fake phone.
+- **Deployed live on AWS** (Dec 4–23, 2026), with one trace per message in Jaeger from the ingest bridge to the fake phone.
 
 ### How it compares
 
@@ -106,7 +106,7 @@ These products are production services at a scale we don't claim. RelayGuard foc
 | **Oracle (fake phone)** | One Python service that plays **every** provider (SMS primary, SMS secondary, push, email) behind Toxiproxy, and grades each run on no loss, no duplicates, per-account order, latency and no late delivery. It counts only its own receipts, never the worker's word, and never stores phone numbers or message text ([oracle README](harness/oracle/README.md)) |
 | **Reconciliation** | (1) After each run the oracle compares the events producers sent with its own receipts plus the expired and dead-lettered rows in Postgres: every event must be delivered, expired or dead-lettered, never missing. (2) Before a DLQ replay, the worker first looks for an existing replay workflow for that event, even a finished one, so a crash or double click can't send twice |
 | **Toxiproxy** | A proxy between the adapters and the oracle that injects outages, latency and dropped connections for the failure tests |
-| **EC2 `m7i-flex.large`** | The AWS server the live demo runs on: 2 vCPU, 8 GB RAM, us-east-2 (Ohio), running k3s (lightweight Kubernetes). "Flex" instances are AWS's lower-cost general-purpose type for workloads that don't need full CPU all the time. About $2.40 a day ([Deployment](#deployment)) |
+| **EC2 `m7i-flex.large`** | The AWS server the live demo ran on (deleted Dec 23, 2026): 2 vCPU, 8 GB RAM, us-east-2 (Ohio), running k3s (lightweight Kubernetes). "Flex" instances are AWS's lower-cost general-purpose type for workloads that don't need full CPU all the time. About $2.40 a day ([Deployment](#deployment)) |
 
 ## Team and contributions
 
@@ -197,7 +197,7 @@ make topics             # lists the notifications.* Kafka topics
 | Toxiproxy API | http://localhost:8474/proxies |
 | Iggy HTTP API | http://localhost:3000 |
 
-Deployed vs local: the public site and `/jaeger` are on AWS; the operator console is the AWS one reached through an SSH tunnel at `localhost:3001`; the table above is your own Docker Compose stack.
+Deployed vs local: the AWS deployment (public site, `/jaeger` and the operator console) was retired on Dec 23, 2026; the table above is your own Docker Compose stack.
 
 Run the failure tests (results land in `docs/results/<timestamp>/` with a `summary.md`):
 
@@ -334,7 +334,7 @@ RelayGuard provides:
 
 ### System overview
 
-As built and running at https://relayguard.duckdns.org. Step-by-step diagrams (one message's path, duplicate blocking, failover, DLQ and AI approval, chaos tests, tracing, k3s deploy): [`docs/architecture.md`](docs/architecture.md).
+As built, and as deployed on AWS until Dec 23, 2026. Step-by-step diagrams (one message's path, duplicate blocking, failover, DLQ and AI approval, chaos tests, tracing, k3s deploy): [`docs/architecture.md`](docs/architecture.md).
 
 ```mermaid
 flowchart TB
@@ -522,7 +522,7 @@ What the professor grades, and where each item is covered in this project:
 | 4 | OWASP | OWASP Top 10 mapped to our controls, plus OWASP LLM risks for the agent | [Security and OWASP](#security-and-owasp) |
 | 5 | Token economics | Tokens and cost per DLQ item, daily budget, cost-saving strategies | [Token Economics](#token-economics) |
 | 6 | PostgreSQL | Idempotency keys, delivery audit log, DLQ metadata | [Proposed Technology](#proposed-technology) |
-| 7 | Live one-node deploy, publicly accessible | https://relayguard.duckdns.org: one AWS EC2 server running k3s; only the Ops Console and Jaeger UI are public | [Deployment](#deployment) |
+| 7 | Live one-node deploy, publicly accessible | Met: ran publicly at `relayguard.duckdns.org` on one AWS EC2 server with k3s, Dec 4–23, 2026 (now retired); see the [recorded demo](https://www.youtube.com/watch?v=THCjTcttdxk) | [Deployment](#deployment) |
 | 8 | Failure demo: consumer down → retries + DLQ → recovery | Tests T1 (consumer down) and T5 (poison message → DLQ → replay) | [Failure-testing plan](#failure-testing-plan-for-the-nov-30-review) |
 
 ### Design Thinking (Stanford d.school / IDEO)
@@ -710,7 +710,8 @@ approval. Caching and batching are future optimizations.
 
 ### Deployment
 
-- **Live demo:** https://relayguard.duckdns.org on one AWS EC2 server (`m7i-flex.large`, 2 vCPU, 8 GB, Ubuntu 24.04, us-east-2) running k3s. Elastic IP with DuckDNS for the name; Traefik with a Let's Encrypt certificate for HTTPS. Only ports 22 (allow-listed IPs), 80 and 443 are open ([#60][pr60]).
+- **Status:** retired on Dec 23, 2026, after grading. The EC2 instance is deleted and its Elastic IP released, so `relayguard.duckdns.org` no longer works. The points below describe the deployment as it ran.
+- **Live demo:** `relayguard.duckdns.org` on one AWS EC2 server (`m7i-flex.large`, 2 vCPU, 8 GB, Ubuntu 24.04, us-east-2) running k3s. Elastic IP with DuckDNS for the name; Traefik with a Let's Encrypt certificate for HTTPS. Only ports 22 (allow-listed IPs), 80 and 443 are open ([#60][pr60]).
 - **What is public:** the Ops Console and the Jaeger UI (`/jaeger`). Kafka, Iggy, Postgres, Temporal, the adapters and the oracle stay inside the cluster.
 - **Public console:** no login; `PUBLIC_DEMO=true` makes it read-only (replay, producer controls and agent approval return 403). The only write is the bounded "Send test messages" button: 3 events, then a 30-second cooldown.
 - **Operator console:** a second, private copy of the console with operator actions on (replay, kill switch, Ask the AI assistant, approve). It is not in the Ingress; operators reach it over SSH and sign in with the operator token.

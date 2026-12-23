@@ -1,5 +1,7 @@
 # RelayGuard final pitch run sheet (Dec 7, 5:00 p.m.)
 
+> **Retired Dec 23, 2026.** The AWS server behind `relayguard.duckdns.org` was deleted and its IP address released after grading, so the live links and SSH commands in this document no longer work. See the [recorded demo](https://www.youtube.com/watch?v=THCjTcttdxk).
+
 Exported from the team's live run sheet on Dec 7, 2026. If the two differ, the live doc is newer.
 
 ## The professor's rules for today

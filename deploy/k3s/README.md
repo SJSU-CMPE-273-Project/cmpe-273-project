@@ -145,6 +145,8 @@ Toxiproxy/adapter admin endpoints.
 =======
 # RelayGuard on one-node k3s (AWS EC2)
 
+> **Retired Dec 23, 2026.** The AWS server behind `relayguard.duckdns.org` was deleted and its IP address released after grading, so the live links and SSH commands in this document no longer work. See the [recorded demo](https://www.youtube.com/watch?v=THCjTcttdxk).
+
 Live at **https://relayguard.duckdns.org** (ops console). Traces: **/jaeger**.
 
 | | |
