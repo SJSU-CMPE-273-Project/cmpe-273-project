@@ -1,5 +1,7 @@
 # Local setup
 
+> **Retired Dec 23, 2026.** The AWS server behind `relayguard.duckdns.org` was deleted and its IP address released after grading, so the live links and SSH commands in this document no longer work. See the [recorded demo](https://www.youtube.com/watch?v=THCjTcttdxk).
+
 ## Prerequisites
 - Docker Desktop (or Docker Engine) with Compose v2
 - ~6 GB free RAM for the full stack
